@@ -1,5 +1,5 @@
 (function () {
-  const { chapters, mcqQuestions, essayQuestions, traps, comparisonTables, chapterSummaries, store, exam, review } = window.CBApp;
+  const { chapters, mcqQuestions, essayQuestions, traps, comparisonTables, chapterSummaries, theoryLessons, formulaSheet, store, exam, review } = window.CBApp;
   const LETTERS = ["A", "B", "C", "D"];
 
   // Local UI state
@@ -29,7 +29,8 @@
     quizChecked: {}       // { [qId]: boolean }
   };
 
-  let notesTab = "summary"; // "summary" | "tables" | "traps"
+  let notesTab = "summary"; // "summary" | "formulas" | "tables" | "traps"
+  let notesChapter = "c1";  // "c1".."c6" | "all"
   let notesQuery = "";
 
   const toastEl = document.getElementById("toast");
@@ -1066,24 +1067,25 @@
     }
   }
 
-  // ===================== VIEW 3: NOTES, TABLES & TRAPS =====================
+  // ===================== VIEW 3: THEORY LESSONS, FORMULAS, TABLES & TRAPS =====================
   function renderNotesView() {
     const root = document.getElementById("notes-root");
     root.innerHTML = `
       <header class="page-head">
         <div>
-          <h1 class="page-title">Lý thuyết, Bảng so sánh &amp; Bẫy</h1>
-          <p class="page-lead">Cô đọng toàn bộ 6 chương từ slide thầy An, slide thầy Tuấn và 3 giáo trình; đã đối chiếu và sửa lỗi thường gặp từ tài liệu trôi nổi.</p>
+          <h1 class="page-title">Học lý thuyết, Công thức &amp; Bẫy</h1>
+          <p class="page-lead">Hệ thống bài học đầy đủ 6 chương kèm công thức tính toán, ví dụ mẫu đề thi thật, bảng so sánh và ${traps.length} bẫy dễ nhầm.</p>
         </div>
       </header>
 
       <div class="filter-bar">
-        <div class="segmented" role="tablist" aria-label="Danh mục lý thuyết">
-          <button type="button" class="seg-btn ${notesTab === "summary" ? "is-active" : ""}" data-ntab="summary">Tóm tắt 6 chương</button>
+        <div class="segmented" role="tablist" aria-label="Danh mục học lý thuyết">
+          <button type="button" class="seg-btn ${notesTab === "summary" ? "is-active" : ""}" data-ntab="summary">Học theo chương</button>
+          <button type="button" class="seg-btn ${notesTab === "formulas" ? "is-active" : ""}" data-ntab="formulas">Công thức nước rút</button>
           <button type="button" class="seg-btn ${notesTab === "tables" ? "is-active" : ""}" data-ntab="tables">Bảng so sánh</button>
           <button type="button" class="seg-btn ${notesTab === "traps" ? "is-active" : ""}" data-ntab="traps">${traps.length} bẫy dễ nhầm</button>
         </div>
-        <input type="search" class="search-input" id="notes-query" placeholder="Tìm nhanh khái niệm (vd: Seebeck, Gray, Nyquist, 4-20 mA)..." value="${escapeHtml(notesQuery)}">
+        <input type="search" class="search-input" id="notes-query" placeholder="Tìm nhanh khái niệm, công thức (vd: Seebeck, Gray, S7-1200, Pt100)..." value="${escapeHtml(notesQuery)}">
       </div>
 
       <div id="notes-body"></div>
@@ -1105,6 +1107,119 @@
     renderNotesBody();
   }
 
+  function renderChapterLessonCard(ch, idx) {
+    const lesson = (theoryLessons && theoryLessons[ch.id]) || null;
+    const chTraps = traps.filter((t) => t.chapter === ch.id);
+    const chMcqCount = mcqQuestions.filter((q) => q.chapter === ch.id).length;
+
+    const sectionsHtml = lesson
+      ? lesson.sections.map((s) => `
+          <div class="lesson-section">
+            <h4 class="lesson-section-title">${escapeHtml(s.heading)}</h4>
+            ${(s.paragraphs || []).map((p) => `<p class="lesson-para">${escapeHtml(p)}</p>`).join("")}
+            ${s.table ? `
+              <div class="table-wrap" style="margin:10px 0;">
+                <table class="cmp-table">
+                  <thead><tr>${s.table.headers.map((h) => `<th>${escapeHtml(h)}</th>`).join("")}</tr></thead>
+                  <tbody>
+                    ${s.table.rows.map((row) => `<tr>${row.map((cell, ci) => ci === 0 ? `<td><strong>${escapeHtml(cell)}</strong></td>` : `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`).join("")}
+                  </tbody>
+                </table>
+              </div>
+            ` : ""}
+            ${s.bullets && s.bullets.length ? `
+              <ul>
+                ${s.bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join("")}
+              </ul>
+            ` : ""}
+          </div>
+        `).join("")
+      : (chapterSummaries[ch.id] || []).map((s) => `
+          <div class="lesson-section">
+            <h4 class="lesson-section-title">${escapeHtml(s.heading)}</h4>
+            <ul>${s.bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join("")}</ul>
+          </div>
+        `).join("");
+
+    const formulasHtml = lesson && lesson.formulas && lesson.formulas.length ? `
+      <div class="lesson-section">
+        <h4 class="lesson-section-title">Công thức cần nhớ (${ch.short})</h4>
+        <div class="formula-grid">
+          ${lesson.formulas.map((f) => `
+            <div class="formula-card">
+              <span class="formula-label">${escapeHtml(f.label)}</span>
+              <span class="formula-expr">${escapeHtml(f.expr)}</span>
+              <span class="formula-note">${escapeHtml(f.note)}</span>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+    ` : "";
+
+    const examplesHtml = lesson && lesson.examples && lesson.examples.length ? `
+      <div class="lesson-section">
+        <h4 class="lesson-section-title">Ví dụ mẫu bám đề thi</h4>
+        ${lesson.examples.map((ex) => `
+          <div class="example-card">
+            <div class="example-title">${escapeHtml(ex.title)}</div>
+            <p class="example-problem">${escapeHtml(ex.problem)}</p>
+            <div class="example-solution">${escapeHtml(ex.solution)}</div>
+          </div>
+        `).join("")}
+      </div>
+    ` : "";
+
+    const trapsHtml = chTraps.length ? `
+      <div class="lesson-section">
+        <h4 class="lesson-section-title">Bẫy hay nhầm trong ${escapeHtml(ch.short)} (${chTraps.length})</h4>
+        ${chTraps.map((t) => `
+          <div class="trap-card" style="margin-bottom:10px;">
+            <div class="q-head">
+              <span class="tag tag-trap">Bẫy</span>
+              <strong style="font-size:0.93rem;">${escapeHtml(t.title)}</strong>
+            </div>
+            <div class="trap-wrong"><strong>Hay hiểu sai:</strong> ${escapeHtml(t.wrong)}</div>
+            <div class="trap-right"><strong>Bản chất đúng:</strong> ${escapeHtml(t.right)}</div>
+            <p class="trap-tip"><strong>Mẹo làm bài:</strong> ${escapeHtml(t.tip)}</p>
+          </div>
+        `).join("")}
+      </div>
+    ` : "";
+
+    const prevCh = idx > 0 ? chapters[idx - 1] : null;
+    const nextCh = idx < chapters.length - 1 ? chapters[idx + 1] : null;
+    const navHtml = notesChapter !== "all" ? `
+      <div class="lesson-nav">
+        <div>
+          ${prevCh ? `<button type="button" class="btn btn-sm" data-note-ch="${prevCh.id}">← ${escapeHtml(prevCh.short)}</button>` : ""}
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" data-study-practice="${ch.id}">Luyện ${chMcqCount} câu ${escapeHtml(ch.short)} →</button>
+        <div>
+          ${nextCh ? `<button type="button" class="btn btn-sm" data-note-ch="${nextCh.id}">${escapeHtml(nextCh.short)} →</button>` : ""}
+        </div>
+      </div>
+    ` : "";
+
+    return `
+      <article class="chapter-note">
+        <div class="q-head" style="justify-content:space-between;">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+            <span class="tag tag-ch">${escapeHtml(ch.short)}</span>
+            <h3 class="sub-title" style="margin:0;">${escapeHtml(ch.title)}</h3>
+          </div>
+          <button type="button" class="btn btn-sm" data-study-practice="${ch.id}">Luyện ${chMcqCount} câu TN →</button>
+        </div>
+        ${lesson ? `<p class="lesson-lead">${escapeHtml(lesson.lead)}</p>` : ""}
+        ${sectionsHtml}
+        ${formulasHtml}
+        ${examplesHtml}
+        ${trapsHtml}
+        <div style="margin-top:14px; font-size:0.8rem; color:var(--text-muted);">Nguồn: ${escapeHtml(ch.sources)}</div>
+        ${navHtml}
+      </article>
+    `;
+  }
+
   function renderNotesBody() {
     const body = document.getElementById("notes-body");
     if (!body) return;
@@ -1112,29 +1227,65 @@
 
     let contentHtml = "";
     if (notesTab === "summary") {
-      const blocks = chapters.map((ch) => {
-        const secs = chapterSummaries[ch.id] || [];
-        const hay = review.normalizeText(ch.title + " " + ch.focus + " " + secs.map((s) => s.heading + " " + s.bullets.join(" ")).join(" "));
-        if (qNorm && !hay.includes(qNorm)) return "";
-        return `
-          <article class="chapter-note">
-            <div class="q-head">
-              <span class="tag tag-ch">${escapeHtml(ch.short)}</span>
-              <h3 class="sub-title" style="margin:0;">${escapeHtml(ch.title)}</h3>
-            </div>
-            ${secs.map((s) => `
-              <div style="margin-top:12px;">
-                <strong style="font-size:0.94rem;">${escapeHtml(s.heading)}</strong>
-                <ul>
-                  ${s.bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join("")}
-                </ul>
+      const chTabsHtml = `
+        <div class="chapter-tabs" role="tablist" aria-label="Chọn chương học lý thuyết">
+          ${chapters.map((ch) => `
+            <button type="button" class="choice-pill ${notesChapter === ch.id ? "is-active" : ""}" data-note-ch="${ch.id}">
+              ${escapeHtml(ch.short)}
+            </button>
+          `).join("")}
+          <button type="button" class="choice-pill ${notesChapter === "all" ? "is-active" : ""}" data-note-ch="all">Xem cả 6 chương</button>
+        </div>
+      `;
+
+      const targetChapters = qNorm || notesChapter === "all"
+        ? chapters
+        : chapters.filter((c) => c.id === notesChapter);
+
+      const blocks = targetChapters.map((ch) => {
+        const idx = chapters.findIndex((x) => x.id === ch.id);
+        const lesson = (theoryLessons && theoryLessons[ch.id]) || null;
+        if (qNorm) {
+          const lessonText = lesson
+            ? [
+                lesson.lead,
+                ...lesson.sections.map((s) => s.heading + " " + (s.paragraphs || []).join(" ") + " " + (s.bullets || []).join(" ") + " " + (s.table ? s.table.rows.flat().join(" ") : "")),
+                ...(lesson.formulas || []).map((f) => f.label + " " + f.expr + " " + f.note),
+                ...(lesson.examples || []).map((ex) => ex.title + " " + ex.problem + " " + ex.solution)
+              ].join(" ")
+            : "";
+          const hay = review.normalizeText(ch.title + " " + ch.focus + " " + lessonText);
+          if (!hay.includes(qNorm)) return "";
+        }
+        return renderChapterLessonCard(ch, idx);
+      }).filter(Boolean);
+
+      contentHtml = chTabsHtml + (blocks.length ? blocks.join("") : `<div class="empty-state">Không tìm thấy nội dung phù hợp.</div>`);
+    } else if (notesTab === "formulas") {
+      const list = (formulaSheet || []).filter((f) => {
+        if (!qNorm) return true;
+        return review.normalizeText(chapterShort(f.chapter) + " " + f.name + " " + f.expr + " " + f.note).includes(qNorm);
+      });
+      contentHtml = list.length ? `
+        <div class="panel">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <h2 class="section-title" style="margin:0;">Tổng hợp ${list.length} công thức trọng tâm thi cuối kỳ</h2>
+            <span style="font-size:0.84rem; color:var(--text-muted);">Gọn 6 chương để tra nhanh trước giờ thi</span>
+          </div>
+          <div class="formula-grid">
+            ${list.map((f) => `
+              <div class="formula-card">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:5px;">
+                  <span class="formula-label" style="margin:0;">${escapeHtml(f.name)}</span>
+                  <span class="tag tag-ch">${escapeHtml(chapterShort(f.chapter))}</span>
+                </div>
+                <span class="formula-expr">${escapeHtml(f.expr)}</span>
+                <span class="formula-note">${escapeHtml(f.note)}</span>
               </div>
             `).join("")}
-            <div style="margin-top:12px; font-size:0.8rem; color:var(--text-muted);">Nguồn: ${escapeHtml(ch.sources)}</div>
-          </article>
-        `;
-      }).filter(Boolean);
-      contentHtml = blocks.length ? blocks.join("") : `<div class="empty-state">Không tìm thấy nội dung phù hợp.</div>`;
+          </div>
+        </div>
+      ` : `<div class="empty-state">Không tìm thấy công thức phù hợp.</div>`;
     } else if (notesTab === "tables") {
       const tables = comparisonTables.map((t) => {
         const hay = review.normalizeText(t.title + " " + t.headers.join(" ") + " " + t.rows.flat().join(" "));
@@ -1176,6 +1327,27 @@
     }
 
     body.innerHTML = contentHtml;
+
+    body.querySelectorAll("[data-note-ch]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        notesChapter = btn.dataset.noteCh;
+        renderNotesBody();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    });
+
+    body.querySelectorAll("[data-study-practice]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        reviewState.chapter = btn.dataset.studyPractice;
+        reviewState.calcMode = "all";
+        reviewState.answerCount = "all";
+        reviewState.status = "all";
+        reviewState.query = "";
+        reviewState.index = 0;
+        reviewState.flipped = false;
+        switchView("review");
+      });
+    });
   }
 
   // ===================== VIEW 4: PROGRESS & WRONG BOOK =====================
