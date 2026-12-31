@@ -1,0 +1,9 @@
+# Local tooling & docs (keep public GitHub Pages repo clean)
+.impeccable/
+.env
+DESIGN.md
+PRODUCT.md
+RESEARCH_*.md
+scripts/
+mo_web_on_thi.bat
+mo_web_on_thi.ps1

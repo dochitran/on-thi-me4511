@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Web ôn thi Cảm biến và xử lý tín hiệu ME4511 - HUST: Đề thi thử 14 trắc nghiệm ẩn 1/2/3 đáp án (7đ) + 2 câu tự luận tính toán (3đ), flashcard, lý thuyết và bẫy dễ nhầm.">
+  <title>Ôn thi ME4511 · Cảm biến &amp; Xử lý tín hiệu</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar navigation (desktop) / Header + drawer tabs (mobile) -->
+    <aside class="sidebar" aria-label="Điều hướng chính">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12h3l2.2-6 3.6 12 2.4-6H21"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-title">Cảm biến &amp; XLTH</span>
+          <span class="brand-sub mono">ME4511 · HUST</span>
+        </div>
+      </div>
+
+      <nav class="nav-list" role="tablist" aria-label="Chế độ học">
+        <button class="nav-btn is-active" type="button" data-view="exam" role="tab" aria-selected="true">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>
+            <rect x="9" y="3" width="6" height="4" rx="1"/>
+            <path d="M9 12h6M9 16h4"/>
+          </svg>
+          <span>Đề thi thử</span>
+        </button>
+
+        <button class="nav-btn" type="button" data-view="review" role="tab" aria-selected="false">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="5" width="15" height="12" rx="2"/>
+            <path d="M7 19h12a2 2 0 0 0 2-2V9"/>
+          </svg>
+          <span>Ôn tập nhanh</span>
+        </button>
+
+        <button class="nav-btn" type="button" data-view="notes" role="tab" aria-selected="false">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+          </svg>
+          <span>Lý thuyết &amp; Bẫy</span>
+        </button>
+
+        <button class="nav-btn" type="button" data-view="progress" role="tab" aria-selected="false">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 3v18h18"/>
+            <path d="m7 14 4-4 3 3 5-6"/>
+          </svg>
+          <span>Tiến độ &amp; Câu sai</span>
+          <span class="nav-badge mono" id="wrong-badge" hidden>0</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="mini-progress" aria-live="polite">
+          <div class="mini-progress-row">
+            <span>Đã luyện</span>
+            <strong class="mono" id="sidebar-progress-text">—</strong>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="sidebar-progress-bar" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Chuyển chế độ sáng hoặc tối">
+          <svg class="theme-icon icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+          </svg>
+          <svg class="theme-icon icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+          <span id="theme-label">Chế độ tối</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main workspace -->
+    <main class="main-area" id="main-area">
+      <!-- View 1: Exam -->
+      <section id="view-exam" class="view is-active" aria-label="Đề thi thử">
+        <div id="exam-root"></div>
+      </section>
+
+      <!-- View 2: Quick Review / Flashcard -->
+      <section id="view-review" class="view" aria-label="Ôn tập nhanh và Flashcard">
+        <div id="review-root"></div>
+      </section>
+
+      <!-- View 3: Theory & Traps -->
+      <section id="view-notes" class="view" aria-label="Tóm tắt lý thuyết, bảng so sánh và bẫy dễ nhầm">
+        <div id="notes-root"></div>
+      </section>
+
+      <!-- View 4: Progress & Wrong-book -->
+      <section id="view-progress" class="view" aria-label="Tiến độ học và sổ tay câu sai">
+        <div id="progress-root"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Toast feedback -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Hidden file input for JSON import -->
+  <input type="file" id="import-file-input" accept="application/json" hidden>
+
+  <!-- Data & Deep Modules (classic defer scripts so file:// offline works cleanly) -->
+  <script defer src="data/chapters.js"></script>
+  <script defer src="data/study-notes.js"></script>
+  <script defer src="data/questions-mcq.js"></script>
+  <script defer src="data/questions-essay.js"></script>
+  <script defer src="js/store.js"></script>
+  <script defer src="js/exam-engine.js"></script>
+  <script defer src="js/review-engine.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>

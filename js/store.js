@@ -1,0 +1,167 @@
+(function () {
+  window.CBApp = window.CBApp || {};
+
+  const STORAGE_KEY = "cb_me4511_study_state_v2";
+  const MAX_HISTORY = 40;
+
+  function createDefaultState() {
+    return {
+      theme: "light",
+      answered: {},      // { [qId]: { attempts, correct, lastCorrect, lastAnswer: number[], updatedAt } }
+      flashcards: {},    // { [qId]: "mastered" | "review" }
+      wrongBook: {},     // { [qId]: true }
+      examHistory: [],   // [{ id, createdAt, includeCalc, answerMix, essayStructure, mcqScore, essayScore, totalScore, durationUsedSec, correctCount, totalMcq }]
+      lastExamConfig: {
+        includeCalc: true,
+        answerMix: "7-6-1",        // "7-6-1" | "mixed" | "single"
+        essayStructure: "2calc_15", // "2calc_15" | "2calc_21" | "manual"
+        durationMin: 0,
+        mcqCount: 14,
+        calcCount: "auto",         // "auto" | number (0..6)
+        priority: "balanced",      // "balanced" | "trap" | "weak"
+        chapters: ["c1", "c2", "c3", "c4", "c5", "c6"],
+        selectedEssayIds: [],
+        showMixer: false
+      }
+    };
+  }
+
+  function hydrateState(incoming) {
+    const base = createDefaultState();
+    if (!incoming || typeof incoming !== "object") return base;
+    const cfg = incoming.lastExamConfig && typeof incoming.lastExamConfig === "object"
+      ? incoming.lastExamConfig
+      : {};
+    return {
+      theme: incoming.theme === "dark" ? "dark" : "light",
+      answered: incoming.answered && typeof incoming.answered === "object" ? incoming.answered : {},
+      flashcards: incoming.flashcards && typeof incoming.flashcards === "object" ? incoming.flashcards : {},
+      wrongBook: incoming.wrongBook && typeof incoming.wrongBook === "object" ? incoming.wrongBook : {},
+      examHistory: Array.isArray(incoming.examHistory) ? incoming.examHistory.slice(0, MAX_HISTORY) : [],
+      lastExamConfig: Object.assign(base.lastExamConfig, cfg)
+    };
+  }
+
+  function safeRead() {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return createDefaultState();
+      return hydrateState(JSON.parse(raw));
+    } catch (_err) {
+      return createDefaultState();
+    }
+  }
+
+  let state = safeRead();
+
+  function persist() {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (_err) {
+      // Ignore quota or private-mode errors gracefully
+    }
+  }
+
+  function recordMcqAttempt(qId, isCorrect, selectedAnswers) {
+    const prev = state.answered[qId] || { attempts: 0, correct: 0 };
+    state.answered[qId] = {
+      attempts: prev.attempts + 1,
+      correct: prev.correct + (isCorrect ? 1 : 0),
+      lastCorrect: Boolean(isCorrect),
+      lastAnswer: Array.isArray(selectedAnswers) ? selectedAnswers.slice().sort((a, b) => a - b) : [],
+      updatedAt: Date.now()
+    };
+    if (isCorrect) {
+      delete state.wrongBook[qId];
+    } else {
+      state.wrongBook[qId] = true;
+    }
+    persist();
+  }
+
+  function removeWrong(qId) {
+    delete state.wrongBook[qId];
+    persist();
+  }
+
+  function setFlashcardStatus(qId, status) {
+    if (status === "mastered" || status === "review") {
+      state.flashcards[qId] = status;
+    } else {
+      delete state.flashcards[qId];
+    }
+    persist();
+  }
+
+  function saveExamResult(entry) {
+    state.examHistory.unshift(entry);
+    if (state.examHistory.length > MAX_HISTORY) {
+      state.examHistory = state.examHistory.slice(0, MAX_HISTORY);
+    }
+    persist();
+  }
+
+  function updateExamScore(examId, essayScore, totalScore) {
+    const rec = state.examHistory.find((h) => h.id === examId);
+    if (!rec) return;
+    rec.essayScore = essayScore;
+    rec.totalScore = totalScore;
+    persist();
+  }
+
+  function saveExamConfig(cfg) {
+    state.lastExamConfig = Object.assign({}, state.lastExamConfig, cfg);
+    persist();
+  }
+
+  function setTheme(theme) {
+    state.theme = theme === "dark" ? "dark" : "light";
+    persist();
+  }
+
+  function getTheme() {
+    return state.theme === "dark" ? "dark" : "light";
+  }
+
+  function exportJson() {
+    return JSON.stringify({
+      app: "cb-me4511-on-thi",
+      version: 2,
+      exportedAt: new Date().toISOString(),
+      state: state
+    }, null, 2);
+  }
+
+  function importJson(rawText) {
+    const parsed = JSON.parse(rawText);
+    const incoming = parsed && parsed.state ? parsed.state : parsed;
+    if (!incoming || typeof incoming !== "object") {
+      throw new Error("Dữ liệu JSON không hợp lệ.");
+    }
+    state = hydrateState(incoming);
+    persist();
+    return state;
+  }
+
+  function resetAll() {
+    const currentTheme = state.theme;
+    state = createDefaultState();
+    state.theme = currentTheme;
+    persist();
+  }
+
+  CBApp.store = {
+    getState: () => state,
+    getTheme,
+    setTheme,
+    recordMcqAttempt,
+    removeWrong,
+    setFlashcardStatus,
+    saveExamResult,
+    updateExamScore,
+    saveExamConfig,
+    exportJson,
+    importJson,
+    resetAll
+  };
+})();
