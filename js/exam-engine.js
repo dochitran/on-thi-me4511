@@ -482,28 +482,76 @@
     };
   }
 
+  function scoreQuestionFraction(selected, expected) {
+    const s = normalizeSelection(selected);
+    const c = Array.isArray(expected) ? expected.slice().sort((a, b) => a - b) : [];
+    if (s.length === 0 || c.length === 0) {
+      return { fraction: 0, status: "blank", rightPicked: [], missed: c, wrongPicked: [] };
+    }
+    const rightPicked = s.filter((idx) => c.includes(idx));
+    const wrongPicked = s.filter((idx) => !c.includes(idx));
+    const missed = c.filter((idx) => !s.includes(idx));
+    if (wrongPicked.length > 0) {
+      // Any wrong choice cancels ALL credit for this question (anti-guessing rule)
+      return { fraction: 0, status: "wrong", rightPicked, missed, wrongPicked };
+    }
+    const fraction = rightPicked.length / c.length;
+    return {
+      fraction,
+      status: fraction === 1 ? "correct" : "partial",
+      rightPicked,
+      missed,
+      wrongPicked
+    };
+  }
+
   function gradeMcqs(exam, mcqAnswers) {
+    const maxPts = exam.mcqMaxPts || 7;
+    const total = exam.mcqs.length;
+    const perQuestionRaw = total ? (maxPts / total) : 0;
     let correctCount = 0;
+    let partialCount = 0;
+    let wrongCount = 0;
+    let blankCount = 0;
+    let earnedUnits = 0;
+
     const details = exam.mcqs.map((q) => {
       const selected = normalizeSelection(mcqAnswers[q.id]);
       const expected = getCorrectAnswers(q);
-      const isCorrect = isExactMatch(selected, expected);
-      if (isCorrect) correctCount += 1;
-      const missed = expected.filter((idx) => !selected.includes(idx));
-      const wrongPicked = selected.filter((idx) => !expected.includes(idx));
+      const res = scoreQuestionFraction(selected, expected);
+      earnedUnits += res.fraction;
+      if (res.status === "correct") correctCount += 1;
+      else if (res.status === "partial") partialCount += 1;
+      else if (res.status === "wrong") wrongCount += 1;
+      else blankCount += 1;
+      const earnedPts = Number((res.fraction * perQuestionRaw).toFixed(3));
       return {
         qId: q.id,
         selected,
         expected,
-        missed,
-        wrongPicked,
-        isCorrect
+        rightPicked: res.rightPicked,
+        missed: res.missed,
+        wrongPicked: res.wrongPicked,
+        fraction: res.fraction,
+        status: res.status,
+        earnedPts,
+        isCorrect: res.status === "correct"
       };
     });
-    const maxPts = exam.mcqMaxPts || 7;
-    const score = exam.mcqs.length ? Number(((correctCount / exam.mcqs.length) * maxPts).toFixed(2)) : 0;
-    const perQuestionPts = exam.mcqs.length ? Number((maxPts / exam.mcqs.length).toFixed(2)) : 0;
-    return { correctCount, total: exam.mcqs.length, score, maxPts, perQuestionPts, details };
+
+    const score = total ? Number(((earnedUnits / total) * maxPts).toFixed(2)) : 0;
+    const perQuestionPts = total ? Number(perQuestionRaw.toFixed(2)) : 0;
+    return {
+      correctCount,
+      partialCount,
+      wrongCount,
+      blankCount,
+      total,
+      score,
+      maxPts,
+      perQuestionPts,
+      details
+    };
   }
 
   function scoreEssays(exam, rubricChecks) {
@@ -545,6 +593,7 @@
     getCorrectAnswers,
     normalizeSelection,
     isExactMatch,
+    scoreQuestionFraction,
     getCycleStats,
     buildExam,
     gradeMcqs,

@@ -115,14 +115,21 @@
     return cur.includes(oi) ? cur.filter((x) => x !== oi) : cur.concat(oi).sort((a, b) => a - b);
   }
 
-  function buildAnswerDiffNote(selected, expected) {
-    const sel = exam.normalizeSelection(selected);
-    const missed = expected.filter((x) => !sel.includes(x));
-    const extra = sel.filter((x) => !expected.includes(x));
-    const parts = [];
-    if (missed.length) parts.push(`Thiếu: ${formatAnswerLetters(missed)}`);
-    if (extra.length) parts.push(`Chọn nhầm: ${formatAnswerLetters(extra)}`);
-    return parts.length ? ` (${parts.join(" · ")})` : "";
+  function fmtPts(val) {
+    return Number(val || 0).toFixed(3).replace(/\.?0+$/, "").replace(".", ",");
+  }
+
+  function buildAnswerDiffNote(selected, expected, res) {
+    const info = res || exam.scoreQuestionFraction(selected, expected);
+    if (info.status === "correct") return "";
+    if (info.status === "blank") return " (Chưa chọn đáp án)";
+    if (info.status === "wrong") {
+      const parts = [`Chọn nhầm: ${formatAnswerLetters(info.wrongPicked)} → mất điểm cả câu`];
+      if (info.missed.length) parts.push(`Thiếu: ${formatAnswerLetters(info.missed)}`);
+      return ` (${parts.join(" · ")})`;
+    }
+    const pct = Math.round(info.fraction * 100);
+    return ` (Đúng ${info.rightPicked.length}/${expected.length} ý, không chọn sai → ${pct}% điểm · Thiếu: ${formatAnswerLetters(info.missed)})`;
   }
 
   function getEssayItemScore(item, checkedMap) {
@@ -356,7 +363,7 @@
         <header class="page-head">
           <div>
             <h1 class="page-title">Đề thi thử ME4511</h1>
-            <p class="page-lead"><strong>20 câu trắc nghiệm (7.0đ: 0,35đ/câu, trộn đều 1–3 đáp án trong 1 vòng — ẩn dấu hiệu từng câu)</strong> + <strong>2 câu tự luận tính toán (3.0đ)</strong>, đi hết kho ~15 đề mới lặp lại.</p>
+            <p class="page-lead"><strong>20 câu trắc nghiệm (7.0đ: 0,35đ/câu, trộn đều 1–3 đáp án trong 1 vòng — ẩn dấu hiệu từng câu)</strong> + <strong>2 câu tự luận tính toán (3.0đ)</strong>. Chấm theo quy chế thật: chọn đúng 1 phần ý nhận điểm tỉ lệ, <strong>chọn nhầm dù 1 ý = 0đ cả câu</strong>.</p>
           </div>
         </header>
 
@@ -581,8 +588,8 @@
     const scoreBannerHtml = examSubmitted && examMcqGrade ? `
       <div class="score-banner" role="region" aria-label="Kết quả bài thi">
         <div class="score-cell">
-          <span class="score-label">Trắc nghiệm (${examMcqGrade.correctCount}/${examMcqGrade.total} câu đúng)</span>
-          <span class="score-val">${examMcqGrade.score.toFixed(1)} / 7.0</span>
+          <span class="score-label">Trắc nghiệm (${examMcqGrade.correctCount} đủ · ${examMcqGrade.partialCount} một phần / ${examMcqGrade.total} câu)</span>
+          <span class="score-val">${examMcqGrade.score.toFixed(2)} / 7.0</span>
         </div>
         <div class="score-cell">
           <span class="score-label">Tự luận (tự tick theo rubric bên dưới)</span>
@@ -598,7 +605,7 @@
     const mcqHtml = currentExam.mcqs.map((q, idx) => {
       const sel = exam.normalizeSelection(examAnswers[q.id]);
       const expected = exam.getCorrectAnswers(q);
-      const isOk = examSubmitted && exam.isExactMatch(sel, expected);
+      const detail = examSubmitted && examMcqGrade ? examMcqGrade.details[idx] : null;
       const opts = renderOptionButtons(q, {
         selected: sel,
         revealed: examSubmitted,
@@ -606,11 +613,18 @@
         dataAttr: "exam"
       });
 
-      const statusTag = examSubmitted
-        ? (isOk
-            ? `<span class="tag tag-ch">Đúng +${(7 / currentExam.mcqs.length).toFixed(2).replace(/\.00$/, ".0")}đ</span>`
-            : `<span class="tag tag-wrong">${sel.length ? "Sai" : "Bỏ trống"}</span>`)
-        : "";
+      let statusTag = "";
+      if (examSubmitted && detail) {
+        if (detail.status === "correct") {
+          statusTag = `<span class="tag tag-ch">Đúng đủ +${fmtPts(detail.earnedPts)}đ</span>`;
+        } else if (detail.status === "partial") {
+          statusTag = `<span class="tag tag-calc">Đúng ${detail.rightPicked.length}/${detail.expected.length} ý +${fmtPts(detail.earnedPts)}đ</span>`;
+        } else if (detail.status === "wrong") {
+          statusTag = `<span class="tag tag-wrong">0đ · Chọn nhầm</span>`;
+        } else {
+          statusTag = `<span class="tag tag-wrong">Bỏ trống · 0đ</span>`;
+        }
+      }
 
       return `
         <article class="q-card">
@@ -622,7 +636,7 @@
           <div class="opt-list">${opts}</div>
           ${examSubmitted ? `
             <div class="explain-box">
-              <strong>Đáp án đúng: ${formatAnswerLetters(expected)}${isOk ? "" : escapeHtml(buildAnswerDiffNote(sel, expected))}.</strong> ${escapeHtml(q.explanation)}
+              <strong>Đáp án đúng: ${formatAnswerLetters(expected)}${escapeHtml(buildAnswerDiffNote(sel, expected, detail))}.</strong> ${escapeHtml(q.explanation)}
               <div class="source-line">Nguồn: ${escapeHtml(q.source)}</div>
             </div>
           ` : ""}
@@ -813,7 +827,7 @@
     window.scrollTo({ top: 0, behavior: "smooth" });
     showToast(autoByTimer
       ? "Hết giờ! Đã tự động nộp bài."
-      : `Đã chấm trắc nghiệm: ${examMcqGrade.score.toFixed(1)}/7.0đ. Tự tick rubric tự luận nhé.`);
+      : `Đã chấm trắc nghiệm: ${examMcqGrade.score.toFixed(2)}/7.0đ (${examMcqGrade.correctCount} đủ, ${examMcqGrade.partialCount} một phần, ${examMcqGrade.wrongCount} chọn nhầm).`);
   }
 
   // ===================== VIEW 2: QUICK REVIEW =====================
@@ -936,7 +950,7 @@
       const sel = exam.normalizeSelection(reviewState.quizSelection[q.id]);
       const expected = exam.getCorrectAnswers(q);
       const isChecked = Boolean(reviewState.quizChecked[q.id]);
-      const isOk = isChecked && exam.isExactMatch(sel, expected);
+      const qScore = isChecked ? exam.scoreQuestionFraction(sel, expected) : null;
       const fcStatus = store.getState().flashcards[q.id];
       const statusBadge = fcStatus === "mastered"
         ? `<span class="tag tag-ch">Đã nhớ</span>`
@@ -968,7 +982,7 @@
             </div>
           ` : `
             <div class="explain-box">
-              <strong>${isOk ? "Chính xác!" : "Chưa đúng."} Đáp án đúng: ${formatAnswerLetters(expected)}${isOk ? "" : escapeHtml(buildAnswerDiffNote(sel, expected))}.</strong> ${escapeHtml(q.explanation)}
+              <strong>${qScore.status === "correct" ? "Chính xác đủ ý!" : qScore.status === "partial" ? "Đúng một phần!" : "Mất điểm (chọn nhầm)!"} Đáp án đúng: ${formatAnswerLetters(expected)}${escapeHtml(buildAnswerDiffNote(sel, expected, qScore))}.</strong> ${escapeHtml(q.explanation)}
               <div class="source-line">Nguồn: ${escapeHtml(q.source)}</div>
             </div>
           `}
