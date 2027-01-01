@@ -5394,6 +5394,189 @@
     ],
     "explanation": "Bù đầu lạnh điện tử thực hiện bằng cách dùng cảm biến phụ (thermistor/RTD) đo nhiệt độ đầu lạnh để bù điện áp, hoặc dùng IC tích hợp sẵn như AD594, AD595, LT1025.",
     "source": "Ngân hàng bổ sung (C282)"
+  },
+  {
+    "id": "m283",
+    "chapter": "c6",
+    "hasCalc": false,
+    "trap": false,
+    "prompt": "Cảm biến load-cell được sử dụng để đo đại lượng nào?",
+    "options": [
+      "Đo lực",
+      "Đo khoảng cách",
+      "Đo áp suất",
+      "Đo nhiệt độ"
+    ],
+    "answers": [
+      0
+    ],
+    "explanation": "Load-cell (cảm biến tải trọng) biến đổi lực hoặc trọng lượng tác động lên phần tử đàn hồi thành biến dạng (đo bằng strain gauge) để đo lực.",
+    "source": "Đề ôn tập ME4511 (cam_bien_38_anh tr.4 — Câu 1.1)"
+  },
+  {
+    "id": "m284",
+    "chapter": "c6",
+    "hasCalc": false,
+    "trap": false,
+    "prompt": "Cảm biến Pt100 được sử dụng để đo đại lượng nào?",
+    "options": [
+      "Đo lực",
+      "Đo khoảng cách",
+      "Đo áp suất",
+      "Đo nhiệt độ"
+    ],
+    "answers": [
+      3
+    ],
+    "explanation": "Pt100 là nhiệt điện trở kim loại Platin (RTD) có điện trở danh định 100 Ω tại 0°C, chuyên dùng để đo nhiệt độ.",
+    "source": "Đề ôn tập ME4511 (cam_bien_38_anh tr.4 — Câu 1.2)"
+  },
+  {
+    "id": "m285",
+    "chapter": "c4",
+    "hasCalc": true,
+    "trap": false,
+    "prompt": "Một bộ chuyển đổi ADC 8-bit có dải điện áp tham chiếu 0–5 V. Độ phân giải của bộ ADC gần nhất với giá trị nào sau đây?",
+    "options": [
+      "5 mV",
+      "19 mV",
+      "40 mV",
+      "78 mV"
+    ],
+    "answers": [
+      1
+    ],
+    "explanation": "Độ phân giải ΔV = V_ref / 2^N = 5 / 2⁸ = 5 / 256 ≈ 0,01953 V ≈ 19,5 mV (hoặc 5 / 255 ≈ 19,6 mV), gần nhất với 19 mV.",
+    "source": "Đề ôn tập ME4511 (cam_bien_38_anh tr.4 — Câu 1.3)"
+  },
+  {
+    "id": "m286",
+    "chapter": "c1",
+    "hasCalc": false,
+    "trap": false,
+    "prompt": "Yếu tố nào ảnh hưởng ít nhất khi lựa chọn cảm biến?",
+    "options": [
+      "Kích thước cảm biến",
+      "Màu sắc cảm biến",
+      "Độ chính xác của cảm biến",
+      "Dạng tín hiệu đầu ra của cảm biến"
+    ],
+    "answers": [
+      1
+    ],
+    "explanation": "Khi lựa chọn cảm biến cần xét độ chính xác, dải đo, dạng tín hiệu đầu ra, kích thước lắp đặt và môi trường; màu sắc vỏ cảm biến ảnh hưởng ít nhất.",
+    "source": "Đề ôn tập ME4511 (cam_bien_38_anh tr.5 — Câu 1.10)"
+  },
+  {
+    "id": "m287",
+    "chapter": "c1",
+    "hasCalc": false,
+    "trap": false,
+    "prompt": "Hệ thống đo gồm những thành phần bắt buộc nào?",
+    "options": [
+      "Cảm biến",
+      "Thiết bị hiển thị",
+      "Nguồn",
+      "Bộ xử lý tín hiệu và lưu trữ dữ liệu"
+    ],
+    "answers": [
+      0,
+      1,
+      3
+    ],
+    "explanation": "Theo sơ đồ khối chức năng hệ thống đo lường (Slide thầy An tr.26), 3 khối bắt buộc là: Cảm biến, Bộ xử lý tín hiệu & lưu trữ dữ liệu, và Thiết bị hiển thị/ghi giá trị (không phải mọi cảm biến đều cần nguồn nuôi ngoài).",
+    "source": "Đề thi ME4511 — PGS.TS. Phạm Đức An (cam_bien_38_anh tr.8 — Câu 1.1)"
+  },
+  {
+    "id": "m288",
+    "chapter": "c1",
+    "hasCalc": false,
+    "trap": false,
+    "prompt": "Phát biểu nào sau đây đúng về dải đo của cảm biến?",
+    "options": [
+      "Dải đo là mức tối đa cảm biến có thể đo",
+      "Dải đo là giới hạn vật lý của cảm biến",
+      "Dải đo là mức tối đa và tối thiểu cảm biến có thể đo",
+      "Dải đo là điều kiện để cảm biến có thể đo chính xác tham số cần đo"
+    ],
+    "answers": [
+      2
+    ],
+    "explanation": "Dải đo (Range) của cảm biến được xác định bởi giới hạn giá trị tối thiểu và tối đa của đại lượng cần đo mà cảm biến có thể đo được.",
+    "source": "Đề thi ME4511 — PGS.TS. Phạm Đức An (cam_bien_38_anh tr.8 — Câu 1.2)"
+  },
+  {
+    "id": "m289",
+    "chapter": "c1",
+    "hasCalc": false,
+    "trap": false,
+    "prompt": "Độ phân giải của cảm biến là gì?",
+    "options": [
+      "Là khoảng thời gian hệ thống đo phản ứng với thay đổi của giá trị đo",
+      "Là khả năng xác định biến thiên đầu vào nhỏ nhất mà cảm biến có thể nhận ra và có thay đổi tín hiệu ở đầu ra",
+      "Là thời gian hoạt động trong điều kiện xác định mà không phát sinh lỗi",
+      "Là độ dốc của đường cong đặc tính đầu ra-đầu vào của cảm biến"
+    ],
+    "answers": [
+      1
+    ],
+    "explanation": "Độ phân giải là biến thiên đầu vào nhỏ nhất tạo ra sự thay đổi phát hiện được ở đầu ra. (A là thời gian đáp ứng, C là độ tin cậy, D là độ nhạy).",
+    "source": "Đề thi ME4511 — PGS.TS. Phạm Đức An (cam_bien_38_anh tr.8 — Câu 1.3)"
+  },
+  {
+    "id": "m290",
+    "chapter": "c3",
+    "hasCalc": false,
+    "trap": false,
+    "prompt": "Trong phạm vi môn học, khuếch đại thuật toán thường được sử dụng ở vùng làm việc nào?",
+    "options": [
+      "Vùng bão hòa",
+      "Cả vùng khuếch đại và vùng bão hòa",
+      "Vùng khuếch đại",
+      "Vùng đệm"
+    ],
+    "answers": [
+      1
+    ],
+    "explanation": "Trong ME4511, Op-Amp được dùng ở cả vùng khuếch đại tuyến tính (có phản hồi âm: KĐ đảo, không đảo, đệm, vi sai, IA) và vùng bão hòa (mạch so sánh comparator tạo tín hiệu số DO / phát hiện ngưỡng như LM358).",
+    "source": "Đề thi ME4511 — PGS.TS. Phạm Đức An (cam_bien_38_anh tr.8 — Câu 1.4)"
+  },
+  {
+    "id": "m291",
+    "chapter": "c3",
+    "hasCalc": false,
+    "trap": false,
+    "prompt": "Phát biểu nào đúng về khái niệm khuếch đại thuật toán lý tưởng?",
+    "options": [
+      "Khuếch đại thuật toán lý tưởng có hệ số khuếch đại vòng hở vô cùng lớn",
+      "Khuếch đại thuật toán lý tưởng có trở kháng ra bằng 0",
+      "Khuếch đại thuật toán lý tưởng là các loại khuếch đại thuật toán được chế tạo với tiêu chuẩn cao và có các đặc tính kỹ thuật tốt nhất",
+      "Khuếch đại thuật toán lý tưởng được ghép bởi các transistor lý tưởng"
+    ],
+    "answers": [
+      0,
+      1
+    ],
+    "explanation": "Op-Amp lý tưởng là mô hình toán học xấp xỉ có Avo → ∞, trở kháng vào Rin → ∞ và trở kháng ra Rout = 0 (không phải linh kiện thực tế chế tạo tiêu chuẩn cao).",
+    "source": "Đề thi ME4511 — PGS.TS. Phạm Đức An (cam_bien_38_anh tr.8 — Câu 1.5)"
+  },
+  {
+    "id": "m292",
+    "chapter": "c4",
+    "hasCalc": false,
+    "trap": false,
+    "prompt": "Thành phần nào giữ vai trò quyết định đến độ phân giải của ADC?",
+    "options": [
+      "Khâu rời rạc hóa",
+      "Khâu lưu trữ dữ liệu",
+      "Khâu lấy mẫu",
+      "Khâu lượng tử hóa"
+    ],
+    "answers": [
+      3
+    ],
+    "explanation": "Khâu lượng tử hóa (Quantization) chia dải điện áp tham chiếu thành 2^N mức rời rạc, quyết định trực tiếp độ phân giải ΔV = V_ref / 2^N của ADC.",
+    "source": "Đề thi ME4511 — PGS.TS. Phạm Đức An (cam_bien_38_anh tr.8 — Câu 1.6)"
   }
 ];
 })();

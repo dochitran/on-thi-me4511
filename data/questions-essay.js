@@ -244,16 +244,38 @@
       chapter: "c6",
       points: 1.5,
       hasCalc: true,
-      source: "ME4511 – Đề thi HK 20231 (Câu 3.1 — ý 3.2 bị cắt trên ảnh, bổ sung ý b mở rộng)",
-      prompt: "Một mạch cầu Wheatstone có nhánh 1 là cảm biến biến dạng (strain gage) có R = 120 Ω, hệ số G = 2. Nhánh 4 (nằm trên cùng một nửa mạch cầu với nhánh 1) là một strain gage tương tự dùng bù nhiệt. Nhánh 2 và nhánh 3 là điện trở cố định 120 Ω. Dòng điện lớn nhất cho phép chạy qua mỗi strain gage là 30 mA.\n(a) Tính điện áp một chiều (DC) lớn nhất có thể cung cấp cho mạch cầu Wheatstone.\n(b) [Mở rộng luyện tập vì ý 3.2 bị cắt] Ở điện áp cấp tối đa đó, tính công suất tỏa nhiệt trên mỗi strain gage và tổng công suất toàn mạch cầu.",
+      source: "ME4511 – Đề thi HK 20231 (Câu 3 đầy đủ) & Đề ôn tập (Câu 4)",
+      prompt: "Một mạch cầu Wheatstone có nhánh 1 là cảm biến đo biến dạng (strain gage) có R = 120 Ω, hệ số G = 2. Nhánh 4 (nằm trên cùng một nửa mạch cầu với nhánh 1) là một strain gage tương tự dùng để bù các ảnh hưởng không mong muốn. Nhánh 2 và nhánh 3 là điện trở cố định 120 Ω. Dòng điện lớn nhất cho phép chạy qua mỗi strain gage là 30 mA.\n(a) Tính điện áp một chiều (DC) lớn nhất có thể cung cấp cho mạch cầu Wheatstone.\n(b) Giả sử cảm biến trên nhánh 1 được dán trên kết cấu bằng thép có hệ số Young E = 210 GPa, điện áp cung cấp cho mạch cầu là 5 V. Tính điện áp ra của mạch cầu khi kết cấu thép chịu tải gây ra ứng suất σ = 100 kg/cm² theo phương tác động chính của cảm biến trên nhánh 1.",
       modelAnswer:
         "(a) Nhánh 1 và nhánh 4 nằm trên cùng một nửa cầu nên mắc nối tiếp với nhau:\nR_nửa_cầu = R₁ + R₄ = 120 + 120 = 240 Ω.\nVì dòng điện lớn nhất qua mỗi gauge là Imax = 30 mA = 0,03 A:\nV_DC,max = Imax · (R₁ + R₄) = 0,03 × 240 = 7,2 V.\n" +
-        "(b) Tại V_DC,max = 7,2 V:\n• Công suất trên mỗi gauge: P₁ = Imax² · R = (0,03)² × 120 = 0,108 W (= 108 mW).\n• Tổng công suất toàn cầu (cả 2 nửa cầu song song, Req = 120 Ω): P_tổng = V_DC,max² / Req = 7,2² / 120 = 0,432 W (= 432 mW = 4 × 108 mW).",
+        "(b) Đổi ứng suất sang Pa (lấy g = 9,81 m/s²): σ = 100 kgf/cm² = 100 × 9,81 × 10⁴ = 9,81 × 10⁶ Pa = 9,81 MPa.\n" +
+        "Biến dạng dọc trục: ε = σ / E = (9,81 × 10⁶) / (210 × 10⁹) ≈ 46,714 × 10⁻⁶.\n" +
+        "Biến thiên điện trở tương đối: ΔR / R = G · ε = 2 × 46,714 × 10⁻⁶ ≈ 93,429 × 10⁻⁶.\n" +
+        "Vì nhánh 4 là gauge phụ (dummy) chỉ bù nhiệt/ảnh hưởng ngoại lai, không chịu tải cơ học nên về tín hiệu cơ học đây là cầu 1/4 (1 nhánh tích cực):\n" +
+        "V_out ≈ (V_in / 4) · (ΔR / R) = (5 / 4) × 93,429 × 10⁻⁶ ≈ 1,168 × 10⁻⁴ V ≈ 0,1168 mV (≈ 116,8 µV).",
       rubric: [
-        { text: "(a) Xác định đúng nhánh 1 và 4 mắc nối tiếp: R₁ + R₄ = 240 Ω", pts: 0.4 },
-        { text: "(a) Tính đúng V_DC,max = 0,03 × 240 = 7,2 V", pts: 0.5 },
-        { text: "(b) Tính đúng công suất mỗi gauge P₁ = 0,108 W (108 mW)", pts: 0.3 },
-        { text: "(b) Tính đúng tổng công suất P_tổng = 0,432 W (432 mW)", pts: 0.3 }
+        { text: "(a) Xác định đúng nhánh 1 & 4 nối tiếp (240 Ω) và tính V_DC,max = 7,2 V", pts: 0.5 },
+        { text: "(b) Đổi đúng σ = 100 kg/cm² ≈ 9,81 MPa và tính ε = σ / E ≈ 46,71 × 10⁻⁶", pts: 0.4 },
+        { text: "(b) Tính đúng ΔR / R = G · ε ≈ 93,43 × 10⁻⁶", pts: 0.3 },
+        { text: "(b) Áp dụng đúng công thức cầu 1/4 (nhánh 4 bù nhiệt): V_out ≈ 0,1168 mV (116,8 µV)", pts: 0.3 }
+      ]
+    },
+    {
+      id: "ec15_15",
+      chapter: "c4",
+      points: 1.5,
+      hasCalc: true,
+      source: "ME4511 – Đề thi HK 20231 (Câu 2 — 4–20 mA) & Đề ôn tập (Câu 3)",
+      prompt: "Một cảm biến đo áp suất có tín hiệu chuẩn đầu ra dạng dòng điện biến thiên từ 4–20 mA tương ứng với giá trị đo từ 0–10 bar. Cảm biến được kết nối với PLC Siemens S7-1200 qua một đầu vào tương tự (AI). Biết bộ chuyển đổi ADC của PLC S7-1200 tạo ra giá trị số trong khoảng 0–27648.\n(a) Nếu giá trị áp suất đo là 6 bar thì giá trị số đọc được trong chương trình PLC bằng bao nhiêu?\n(b) Nếu giá trị số đọc được trong chương trình PLC là 10000 thì áp suất đo bằng bao nhiêu (bar)?",
+      modelAnswer:
+        "Ngõ vào dòng chuẩn 4–20 mA của PLC S7-1200 ánh xạ tuyến tính 4 mA → 0 và 20 mA → 27648 (ứng trực tiếp với dải đo 0–10 bar).\n" +
+        "(a) Tại P = 6 bar:\n• Dòng đầu ra cảm biến: I = 4 + (6 / 10) × (20 − 4) = 13,6 mA.\n• Giá trị số đọc được: N = ((13,6 − 4) / (20 − 4)) × 27648 = (6 / 10) × 27648 = 16588,8 ≈ 16589.\n" +
+        "(b) Tại N = 10000:\n• Áp suất đo được: P = (10000 / 27648) × 10 ≈ 3,617 bar (tương ứng dòng I = 4 + (10000 / 27648) × 16 ≈ 9,79 mA).",
+      rubric: [
+        { text: "(a) Trừ đúng offset 4 mA (hoặc dùng tỷ lệ tuyến tính 6/10 × 27648)", pts: 0.4 },
+        { text: "(a) Tính đúng giá trị số N ≈ 16589 (16588,8)", pts: 0.4 },
+        { text: "(b) Áp dụng đúng tỷ lệ ngược P = (10000 / 27648) × 10", pts: 0.35 },
+        { text: "(b) Tính đúng P ≈ 3,617 bar (≈ 3,62 bar)", pts: 0.35 }
       ]
     },
 
