@@ -11,8 +11,11 @@
       flashcards: {},    // { [qId]: "mastered" | "review" }
       wrongBook: {},     // { [qId]: true }
       examHistory: [],   // [{ id, createdAt, includeCalc, answerMix, essayStructure, mcqScore, essayScore, totalScore, durationUsedSec, correctCount, totalMcq }]
+      seenExamMcqIds: [],   // MCQ IDs already drawn in current non-repeating exam cycle
+      seenExamEssayIds: [], // Essay IDs already drawn in current non-repeating exam cycle
       lastExamConfig: {
         includeCalc: true,
+        noRepeat: true,
         answerMix: "7-6-1",        // "7-6-1" | "mixed" | "single"
         essayStructure: "2calc_15", // "2calc_15" | "2calc_21" | "manual"
         durationMin: 0,
@@ -38,6 +41,8 @@
       flashcards: incoming.flashcards && typeof incoming.flashcards === "object" ? incoming.flashcards : {},
       wrongBook: incoming.wrongBook && typeof incoming.wrongBook === "object" ? incoming.wrongBook : {},
       examHistory: Array.isArray(incoming.examHistory) ? incoming.examHistory.slice(0, MAX_HISTORY) : [],
+      seenExamMcqIds: Array.isArray(incoming.seenExamMcqIds) ? Array.from(new Set(incoming.seenExamMcqIds)) : [],
+      seenExamEssayIds: Array.isArray(incoming.seenExamEssayIds) ? Array.from(new Set(incoming.seenExamEssayIds)) : [],
       lastExamConfig: Object.assign(base.lastExamConfig, cfg)
     };
   }
@@ -114,6 +119,22 @@
     persist();
   }
 
+  function setSeenExamIds(mcqIds, essayIds) {
+    if (Array.isArray(mcqIds)) {
+      state.seenExamMcqIds = Array.from(new Set(mcqIds));
+    }
+    if (Array.isArray(essayIds)) {
+      state.seenExamEssayIds = Array.from(new Set(essayIds));
+    }
+    persist();
+  }
+
+  function resetSeenExamPool() {
+    state.seenExamMcqIds = [];
+    state.seenExamEssayIds = [];
+    persist();
+  }
+
   function setTheme(theme) {
     state.theme = theme === "dark" ? "dark" : "light";
     persist();
@@ -160,6 +181,8 @@
     saveExamResult,
     updateExamScore,
     saveExamConfig,
+    setSeenExamIds,
+    resetSeenExamPool,
     exportJson,
     importJson,
     resetAll

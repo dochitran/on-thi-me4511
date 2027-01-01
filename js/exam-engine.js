@@ -96,84 +96,183 @@
     return { 1: n1, 2: n2, 3: n3 };
   }
 
-  function pickExactMix(pool, fallbackPool, count, answerMix, priority, state, includeCalc, calcTarget) {
+  function orderedSelect(candidates, need, preferCalc, priority, state) {
+    if (need <= 0 || candidates.length === 0) return [];
+    if (typeof preferCalc === "number") {
+      const calcItems = prioritizePool(candidates.filter((q) => q.hasCalc), priority, state);
+      const theoryItems = prioritizePool(candidates.filter((q) => !q.hasCalc), priority, state);
+      const wantC = Math.max(0, Math.min(preferCalc, calcItems.length, need));
+      const picked = calcItems.slice(0, wantC);
+      const theoryTake = Math.min(need - picked.length, theoryItems.length);
+      picked.push(...theoryItems.slice(0, theoryTake));
+      if (picked.length < need) {
+        picked.push(...calcItems.slice(wantC, wantC + (need - picked.length)));
+      }
+      return picked;
+    }
+    if (preferCalc === true) {
+      return prioritizePool(candidates.filter((q) => q.hasCalc), priority, state)
+        .concat(prioritizePool(candidates.filter((q) => !q.hasCalc), priority, state))
+        .slice(0, need);
+    }
+    if (preferCalc === false) {
+      return prioritizePool(candidates.filter((q) => !q.hasCalc), priority, state)
+        .concat(prioritizePool(candidates.filter((q) => q.hasCalc), priority, state))
+        .slice(0, need);
+    }
+    return pickBalancedMcqs(candidates, need, priority, state);
+  }
+
+  function pickExactMix(pool, fallbackPool, count, answerMix, priority, state, includeCalc, calcTarget, noRepeat) {
     const targets = computeMixTargets(count, answerMix);
     const used = new Set();
     const picked = [];
+    const seenSet = new Set(
+      noRepeat && state && Array.isArray(state.seenExamMcqIds) ? state.seenExamMcqIds : []
+    );
+    const resetBuckets = [];
 
-    function takeFromBucket(arity, need, preferCalc) {
+    function takeFromCandidates(candidates, need, preferCalc, bucketLabel) {
       if (need <= 0) return [];
-      const inPool = pool.filter((q) => !used.has(q.id) && getCorrectAnswers(q).length === arity);
-      const fbPool = fallbackPool.filter((q) => !used.has(q.id) && getCorrectAnswers(q).length === arity);
-      const base = inPool.length >= need ? inPool : inPool.concat(fbPool.filter((q) => !inPool.some((x) => x.id === q.id)));
-      const orderedPool = preferCalc === true
-        ? prioritizePool(base.filter((q) => q.hasCalc), priority, state)
-            .concat(prioritizePool(base.filter((q) => !q.hasCalc), priority, state))
-        : preferCalc === false
-          ? prioritizePool(base.filter((q) => !q.hasCalc), priority, state)
-              .concat(prioritizePool(base.filter((q) => q.hasCalc), priority, state))
-          : pickBalancedMcqs(base, base.length, priority, state);
-      const taken = orderedPool.slice(0, need);
-      taken.forEach((q) => used.add(q.id));
-      return taken;
+      const avail = candidates.filter((q) => !used.has(q.id));
+      if (avail.length === 0) return [];
+
+      if (!noRepeat) {
+        const taken = orderedSelect(avail, need, preferCalc, priority, state);
+        taken.forEach((q) => used.add(q.id));
+        return taken;
+      }
+
+      const unseen = avail.filter((q) => !seenSet.has(q.id));
+      if (unseen.length >= need) {
+        const taken = orderedSelect(unseen, need, preferCalc, priority, state);
+        taken.forEach((q) => {
+          used.add(q.id);
+          seenSet.add(q.id);
+        });
+        return taken;
+      }
+
+      // Exhausted unseen items in this bucket: take all remaining unseen first,
+      // then reset ONLY this bucket so other buckets stay untouched.
+      const takenFirst = shuffle(unseen);
+      takenFirst.forEach((q) => used.add(q.id));
+      candidates.forEach((q) => seenSet.delete(q.id));
+      resetBuckets.push(bucketLabel);
+
+      const stillNeed = need - takenFirst.length;
+      const restPool = candidates.filter((q) => !used.has(q.id));
+      const wantCalcRest = typeof preferCalc === "number"
+        ? Math.max(0, preferCalc - takenFirst.filter((q) => q.hasCalc).length)
+        : preferCalc;
+      const takenRest = orderedSelect(restPool, stillNeed, wantCalcRest, priority, state);
+      const combined = takenFirst.concat(takenRest);
+      combined.forEach((q) => {
+        used.add(q.id);
+        seenSet.add(q.id);
+      });
+      return combined;
+    }
+
+    function bucketPoolFor(arity) {
+      const filterType = (q) => includeCalc || !q.hasCalc;
+      const inPool = pool.filter((q) => getCorrectAnswers(q).length === arity && filterType(q));
+      const need = targets ? (targets[arity] || 0) : 0;
+      if (inPool.length >= need) return inPool;
+      const fbPool = fallbackPool.filter((q) => getCorrectAnswers(q).length === arity && filterType(q));
+      const merged = inPool.concat(fbPool.filter((q) => !inPool.some((x) => x.id === q.id)));
+      if (merged.length >= need || includeCalc) return merged;
+      // Only relax !hasCalc if the entire bank lacks enough theory items of this arity
+      const anyIn = pool.filter((q) => getCorrectAnswers(q).length === arity);
+      const anyFb = fallbackPool.filter((q) => getCorrectAnswers(q).length === arity);
+      return anyIn.concat(anyFb.filter((q) => !anyIn.some((x) => x.id === q.id)));
     }
 
     if (!targets) {
-      const elig = pool.filter((q) => getCorrectAnswers(q).length <= 3);
-      if (includeCalc && typeof calcTarget === "number" && calcTarget > 0) {
-        const cPicked = pickBalancedMcqs(elig.filter((q) => q.hasCalc), calcTarget, priority, state, used);
-        cPicked.forEach((q) => { used.add(q.id); picked.push(q); });
-      }
-      const rem = Math.max(0, count - picked.length);
-      const baseRem = includeCalc ? elig : elig.filter((q) => !q.hasCalc);
-      picked.push(...pickBalancedMcqs(baseRem.length ? baseRem : elig, rem, priority, state, used));
-      return shuffle(picked);
+      const eligAll = pool.filter((q) => getCorrectAnswers(q).length <= 3);
+      const elig = includeCalc ? eligAll : eligAll.filter((q) => !q.hasCalc);
+      const base = elig.length >= count ? elig : fallbackPool.filter((q) => getCorrectAnswers(q).length <= 3 && (includeCalc || !q.hasCalc));
+      const wantC = includeCalc && typeof calcTarget === "number" && calcTarget > 0 ? calcTarget : undefined;
+      const taken = takeFromCandidates(base, count, wantC, "all");
+      return {
+        mcqs: shuffle(taken),
+        nextSeenMcqIds: Array.from(seenSet),
+        resetBuckets
+      };
     }
 
-    // Respect exact 1 / 2 / 3 answer counts (7 / 6 / 1 for 14-question exam)
-    // Also honor calcTarget when includeCalc is true, without breaking the 7/6/1 counts.
-    let calcRemaining = includeCalc && typeof calcTarget === "number" ? calcTarget : 0;
-    const arities = [3, 2, 1];
-    arities.forEach((arity) => {
-      const need = targets[arity] || 0;
-      if (need <= 0) return;
-      if (!includeCalc) {
-        // Prefer theory questions in each arity bucket
-        const t = takeFromBucket(arity, need, false);
-        picked.push(...t);
-      } else if (calcRemaining > 0) {
-        const candCalc = pool.filter((q) => !used.has(q.id) && q.hasCalc && getCorrectAnswers(q).length === arity);
-        const takeC = Math.min(calcRemaining, candCalc.length, need);
-        const cItems = takeFromBucket(arity, takeC, true);
-        picked.push(...cItems);
-        calcRemaining -= cItems.filter((q) => q.hasCalc).length;
-        const left = need - cItems.length;
-        if (left > 0) {
-          picked.push(...takeFromBucket(arity, left, false));
-        }
-      } else {
-        picked.push(...takeFromBucket(arity, need, false));
-      }
+    // Build candidate pool per arity and spread desired calc count across buckets with unseen calc.
+    const poolsByArity = {};
+    [1, 2, 3].forEach((arity) => {
+      if ((targets[arity] || 0) > 0) poolsByArity[arity] = bucketPoolFor(arity);
     });
 
-    // If any selected chapter lacked enough items of an arity, top up from remaining pool
+    const wantCalcByArity = { 1: 0, 2: 0, 3: 0 };
+    if (includeCalc && typeof calcTarget === "number" && calcTarget > 0) {
+      let remCalc = calcTarget;
+      const order = shuffle([1, 2, 3]).filter((a) => (targets[a] || 0) > 0);
+      // Pass 1: spread 1 calc question per arity that has an unseen calc item
+      order.forEach((a) => {
+        if (remCalc <= 0) return;
+        const hasUnseenCalc = poolsByArity[a].some((q) => q.hasCalc && !seenSet.has(q.id));
+        if (hasUnseenCalc && wantCalcByArity[a] < targets[a]) {
+          wantCalcByArity[a] += 1;
+          remCalc -= 1;
+        }
+      });
+      // Pass 2: assign any remaining calc quota where capacity allows
+      order.forEach((a) => {
+        if (remCalc <= 0) return;
+        const availUnseenCalc = poolsByArity[a].filter((q) => q.hasCalc && !seenSet.has(q.id)).length;
+        const room = Math.min(targets[a] - wantCalcByArity[a], Math.max(0, availUnseenCalc - wantCalcByArity[a]));
+        if (room > 0) {
+          const add = Math.min(room, remCalc);
+          wantCalcByArity[a] += add;
+          remCalc -= add;
+        }
+      });
+    }
+
+    [3, 2, 1].forEach((arity) => {
+      const need = targets[arity] || 0;
+      if (need <= 0) return;
+      const pref = includeCalc ? wantCalcByArity[arity] : 0;
+      picked.push(...takeFromCandidates(poolsByArity[arity], need, pref, arity));
+    });
+
+    // Top up only if selected chapters + bank couldn't fill exact arity targets
     if (picked.length < count) {
       const rem = count - picked.length;
       const topPool = (includeCalc ? fallbackPool : fallbackPool.filter((q) => !q.hasCalc))
         .filter((q) => getCorrectAnswers(q).length <= 3);
-      picked.push(...pickBalancedMcqs(topPool, rem, priority, state, used));
+      picked.push(...takeFromCandidates(topPool, rem, null, "topup"));
     }
 
-    return shuffle(picked);
+    return {
+      mcqs: shuffle(picked),
+      nextSeenMcqIds: Array.from(seenSet),
+      resetBuckets
+    };
   }
 
-  function pickEssayItems(allEssays, structure, selectedChapters, selectedEssayIds) {
+  function pickEssayItems(allEssays, structure, selectedChapters, selectedEssayIds, state, noRepeat) {
+    const seenEssaySet = new Set(
+      noRepeat && state && Array.isArray(state.seenExamEssayIds) ? state.seenExamEssayIds : []
+    );
+    const resetPoints = [];
+
     if (structure === "manual" && Array.isArray(selectedEssayIds) && selectedEssayIds.length > 0) {
       const manualItems = selectedEssayIds
         .map((id) => allEssays.find((e) => e.id === id))
         .filter(Boolean);
       if (manualItems.length > 0) {
-        return { structure: "manual", items: manualItems };
+        if (noRepeat) manualItems.forEach((e) => seenEssaySet.add(e.id));
+        return {
+          structure: "manual",
+          items: manualItems,
+          nextSeenEssayIds: Array.from(seenEssaySet),
+          resetPoints
+        };
       }
     }
 
@@ -183,31 +282,129 @@
       ? new Set(selectedChapters)
       : null;
     const chPool = chSet ? calcPool.filter((e) => chSet.has(e.chapter)) : calcPool;
+    const usedIds = new Set();
 
     function pickFrom(p, need) {
-      const primary = shuffle(chPool.filter((e) => e.points === p));
-      if (primary.length >= need) return primary.slice(0, need);
-      const used = new Set(primary.map((e) => e.id));
-      const fallback = shuffle(calcPool.filter((e) => e.points === p && !used.has(e.id)));
-      return primary.concat(fallback).slice(0, need);
+      const primary = chPool.filter((e) => e.points === p);
+      const base = primary.length >= need
+        ? primary
+        : primary.concat(calcPool.filter((e) => e.points === p && !primary.some((x) => x.id === e.id)));
+      const avail = base.filter((e) => !usedIds.has(e.id));
+
+      if (!noRepeat) {
+        const taken = shuffle(avail).slice(0, need);
+        taken.forEach((e) => usedIds.add(e.id));
+        return taken;
+      }
+
+      const unseen = avail.filter((e) => !seenEssaySet.has(e.id));
+      if (unseen.length >= need) {
+        const taken = shuffle(unseen).slice(0, need);
+        taken.forEach((e) => {
+          usedIds.add(e.id);
+          seenEssaySet.add(e.id);
+        });
+        return taken;
+      }
+
+      const takenFirst = shuffle(unseen);
+      takenFirst.forEach((e) => usedIds.add(e.id));
+      base.forEach((e) => seenEssaySet.delete(e.id));
+      resetPoints.push(p);
+
+      const takenRest = shuffle(base.filter((e) => !usedIds.has(e.id))).slice(0, need - takenFirst.length);
+      const combined = takenFirst.concat(takenRest);
+      combined.forEach((e) => {
+        usedIds.add(e.id);
+        seenEssaySet.add(e.id);
+      });
+      return combined;
     }
 
     if (structure === "2calc_21") {
       const a = pickFrom(2, 1);
       const b = pickFrom(1, 1);
-      if (a.length === 1 && b.length === 1) return { structure: "2calc_21", items: a.concat(b) };
+      if (a.length === 1 && b.length === 1) {
+        return {
+          structure: "2calc_21",
+          items: a.concat(b),
+          nextSeenEssayIds: Array.from(seenEssaySet),
+          resetPoints
+        };
+      }
     }
 
     // Default: "2calc_15" (2 câu tính toán × 1.5đ = 3.0đ)
     const items = pickFrom(1.5, 2);
-    if (items.length === 2) return { structure: "2calc_15", items };
+    if (items.length === 2) {
+      return {
+        structure: "2calc_15",
+        items,
+        nextSeenEssayIds: Array.from(seenEssaySet),
+        resetPoints
+      };
+    }
 
-    return { structure: "2calc_21", items: pickFrom(2, 1).concat(pickFrom(1, 1)) };
+    return {
+      structure: "2calc_21",
+      items: pickFrom(2, 1).concat(pickFrom(1, 1)),
+      nextSeenEssayIds: Array.from(seenEssaySet),
+      resetPoints
+    };
+  }
+
+  function getCycleStats(options, state) {
+    const opts = Object.assign({
+      includeCalc: true,
+      answerMix: "7-6-1",
+      essayStructure: "2calc_15",
+      chapters: null
+    }, options || {});
+    const seenMcq = new Set(state && Array.isArray(state.seenExamMcqIds) ? state.seenExamMcqIds : []);
+    const seenEssay = new Set(state && Array.isArray(state.seenExamEssayIds) ? state.seenExamEssayIds : []);
+
+    const allMcq = (CBApp.mcqQuestions || []).filter((q) => getCorrectAnswers(q).length <= 3);
+    const chSet = Array.isArray(opts.chapters) && opts.chapters.length > 0 ? new Set(opts.chapters) : null;
+    const eligibleMcq = allMcq.filter((q) => (!chSet || chSet.has(q.chapter)) && (opts.includeCalc || !q.hasCalc));
+    const mcqPool = eligibleMcq.length > 0 ? eligibleMcq : allMcq;
+
+    const byArity = { 1: { remaining: 0, total: 0 }, 2: { remaining: 0, total: 0 }, 3: { remaining: 0, total: 0 } };
+    mcqPool.forEach((q) => {
+      const k = getCorrectAnswers(q).length;
+      if (byArity[k]) {
+        byArity[k].total += 1;
+        if (!seenMcq.has(q.id)) byArity[k].remaining += 1;
+      }
+    });
+
+    const mcqScope = opts.answerMix === "single"
+      ? mcqPool.filter((q) => getCorrectAnswers(q).length === 1)
+      : mcqPool;
+    const mcqRemaining = mcqScope.filter((q) => !seenMcq.has(q.id)).length;
+    const mcqTotal = mcqScope.length;
+
+    const allCalcEssays = (CBApp.essayQuestions || []).filter((e) => e.hasCalc);
+    const essayPoints = opts.essayStructure === "2calc_21" ? [2, 1] : [1.5];
+    const essayScope = allCalcEssays.filter((e) => essayPoints.includes(e.points));
+    const essayRemaining = essayScope.filter((e) => !seenEssay.has(e.id)).length;
+    const essayTotal = essayScope.length;
+
+    return {
+      mcqRemaining,
+      mcqTotal,
+      byArity,
+      essayRemaining,
+      essayTotal,
+      anySeen: seenMcq.size > 0 || seenEssay.size > 0,
+      seenMcqCount: seenMcq.size,
+      seenEssayCount: seenEssay.size
+    };
   }
 
   function buildExam(options, state) {
     const opts = Object.assign({
       includeCalc: true,
+      noRepeat: true,
       answerMix: "7-6-1",
       essayStructure: "2calc_15",
       durationMin: 0,
@@ -236,7 +433,8 @@
       }
     }
 
-    const mcqs = pickExactMix(
+    const noRepeat = opts.noRepeat !== false;
+    const mcqResult = pickExactMix(
       mcqPool,
       allMcq,
       requestedCount,
@@ -244,10 +442,11 @@
       opts.priority || "balanced",
       state,
       Boolean(opts.includeCalc),
-      calcTarget
+      calcTarget,
+      noRepeat
     );
 
-    const essay = pickEssayItems(allEssay, opts.essayStructure, opts.chapters, opts.selectedEssayIds);
+    const essay = pickEssayItems(allEssay, opts.essayStructure, opts.chapters, opts.selectedEssayIds, state, noRepeat);
     const essayMaxPts = Number(essay.items.reduce((s, e) => s + e.points, 0).toFixed(2));
     const mcqMaxPts = 7;
 
@@ -255,6 +454,7 @@
       id: "ex_" + Date.now(),
       createdAt: new Date().toISOString(),
       includeCalc: Boolean(opts.includeCalc),
+      noRepeat: noRepeat,
       answerMix: opts.answerMix || "7-6-1",
       essayStructure: essay.structure,
       durationMin: Number(opts.durationMin) || 0,
@@ -262,8 +462,14 @@
       essayMaxPts: essayMaxPts || 3,
       chapters: opts.chapters ? opts.chapters.slice() : null,
       priority: opts.priority || "balanced",
-      mcqs: mcqs,
-      essays: essay.items
+      mcqs: mcqResult.mcqs,
+      essays: essay.items,
+      nextSeenMcqIds: mcqResult.nextSeenMcqIds,
+      nextSeenEssayIds: essay.nextSeenEssayIds,
+      poolReset: {
+        mcqBuckets: mcqResult.resetBuckets,
+        essayPoints: essay.resetPoints
+      }
     };
   }
 
@@ -330,6 +536,7 @@
     getCorrectAnswers,
     normalizeSelection,
     isExactMatch,
+    getCycleStats,
     buildExam,
     gradeMcqs,
     scoreEssays,

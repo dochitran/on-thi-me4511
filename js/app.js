@@ -251,6 +251,12 @@
       const availCalc = poolInChapters.filter((q) => q.hasCalc).length;
       const essayPool = essayQuestions.filter((e) => e.hasCalc).concat(essayQuestions.filter((e) => !e.hasCalc));
       const answerMixCfg = cfg.answerMix || "7-6-1";
+      const noRepeatCfg = cfg.noRepeat !== false;
+      const cycleStats = exam.getCycleStats(cfg, store.getState());
+      const arityRemText = answerMixCfg === "single"
+        ? `1ĐA còn ${cycleStats.byArity[1].remaining}/${cycleStats.byArity[1].total}`
+        : `1ĐA: ${cycleStats.byArity[1].remaining} · 2ĐA: ${cycleStats.byArity[2].remaining} · 3ĐA: ${cycleStats.byArity[3].remaining}`;
+      const essayRemLabel = cfg.essayStructure === "2calc_21" ? "TL 2đ/1đ" : "TL 1,5đ";
       const manualEssayPts = selectedEssayIds
         .map((id) => essayQuestions.find((e) => e.id === id))
         .filter(Boolean)
@@ -391,11 +397,22 @@
             </div>
           </div>
 
-          <div style="margin-bottom:14px;">
-            <button type="button" class="btn btn-sm" id="btn-toggle-mixer" aria-expanded="${showMixer}">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
-              ${showMixer ? "Ẩn tùy chỉnh mix đề" : "Tự mix đề nâng cao (chọn chương, số câu, ưu tiên bẫy/câu sai)"}
-            </button>
+          <div style="margin-bottom:14px; display:flex; flex-wrap:wrap; align-items:center; gap:10px; justify-content:space-between;">
+            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+              <button type="button" class="btn btn-sm" id="btn-toggle-mixer" aria-expanded="${showMixer}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+                ${showMixer ? "Ẩn tùy chỉnh mix đề" : "Tự mix đề nâng cao (chọn chương, số câu, ưu tiên bẫy/câu sai)"}
+              </button>
+              <button type="button" class="choice-pill ${noRepeatCfg ? "is-active" : ""}" id="btn-toggle-norepeat" aria-pressed="${noRepeatCfg}">
+                Không lặp câu đã ra: ${noRepeatCfg ? "Bật" : "Tắt"}
+              </button>
+            </div>
+            ${noRepeatCfg ? `
+              <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:0.84rem; color:var(--text-secondary);">
+                <span>Chưa ra vòng này: <strong class="mono" style="color:var(--text);">${cycleStats.mcqRemaining}/${cycleStats.mcqTotal}</strong> TN (${arityRemText})${cfg.essayStructure !== "manual" ? ` · <strong class="mono" style="color:var(--text);">${cycleStats.essayRemaining}/${cycleStats.essayTotal}</strong> ${essayRemLabel}` : ""}</span>
+                ${cycleStats.anySeen ? `<button type="button" class="btn-link-subtle" id="btn-reset-cycle">Đặt lại vòng đề</button>` : ""}
+              </div>
+            ` : ""}
           </div>
 
           ${mixerHtml}
@@ -446,6 +463,21 @@
       if (mixerToggle) mixerToggle.addEventListener("click", () => {
         store.saveExamConfig({ showMixer: !showMixer });
         renderExamView();
+      });
+
+      const noRepeatToggle = document.getElementById("btn-toggle-norepeat");
+      if (noRepeatToggle) noRepeatToggle.addEventListener("click", () => {
+        store.saveExamConfig({ noRepeat: !noRepeatCfg });
+        renderExamView();
+      });
+
+      const resetCycleBtn = document.getElementById("btn-reset-cycle");
+      if (resetCycleBtn) resetCycleBtn.addEventListener("click", () => {
+        if (window.confirm("Đặt lại danh sách các câu đã xuất hiện để bốc lại từ đầu vòng mới?")) {
+          store.resetSeenExamPool();
+          renderExamView();
+          showToast("Đã đặt lại vòng đề — tất cả câu hỏi sẵn sàng cho vòng mới.");
+        }
       });
 
       root.querySelectorAll("[data-ch-preset]").forEach((btn) => {
@@ -719,6 +751,9 @@
   function startNewExam() {
     const cfg = store.getState().lastExamConfig;
     currentExam = exam.buildExam(cfg, store.getState());
+    if (currentExam.noRepeat) {
+      store.setSeenExamIds(currentExam.nextSeenMcqIds, currentExam.nextSeenEssayIds);
+    }
     examAnswers = {};
     examEssayNotes = {};
     examRubricChecks = {};
@@ -728,6 +763,19 @@
     startTimerIfNeeded();
     renderExamView();
     window.scrollTo({ top: 0, behavior: "smooth" });
+    if (currentExam.noRepeat && currentExam.poolReset) {
+      const notes = [];
+      const mb = currentExam.poolReset.mcqBuckets || [];
+      const ep = currentExam.poolReset.essayPoints || [];
+      mb.forEach((b) => {
+        if (b === 1 || b === 2 || b === 3) notes.push(`TN ${b}ĐA`);
+        else if (b === "all") notes.push("TN");
+      });
+      ep.forEach((p) => notes.push(`TL ${String(p).replace(".", ",")}đ`));
+      if (notes.length > 0) {
+        showToast(`Đã ra hết nhóm ${notes.join(", ")} — tự động mở vòng mới cho nhóm đó!`);
+      }
+    }
   }
 
   function syncSavedExamScore() {
