@@ -360,20 +360,6 @@
 
     // ===== LÝ THUYẾT (DỰ PHÒNG KHI TỰ CHỌN CÂU / CHẾ ĐỘ KHÔNG TÍNH TOÁN) =====
     {
-      id: "et1_01",
-      chapter: "c1",
-      points: 1,
-      hasCalc: false,
-      source: "Slide thầy An tr.42 · Slide thầy Tuấn tr.4",
-      prompt: "Phân biệt cảm biến Active (tích cực) và Passive (thụ động), lưu ý sự khác biệt tên gọi giữa Slide thầy An và Slide thầy Tuấn.",
-      modelAnswer:
-        "Theo Slide thầy An (Pallás-Areny): Active (modulating) cần nguồn phụ ngoài (RTD, Strain gauge, Thermistor); Passive tự sinh tín hiệu (Thermocouple, Piezo).\nTheo Slide thầy Tuấn (Fraden): gọi NGƯỢC lại — Active tự phát tín hiệu, Passive cần nguồn ngoài.",
-      rubric: [
-        { text: "Nêu rõ quy ước Slide thầy An / Pallás-Areny kèm ví dụ", pts: 0.5 },
-        { text: "Nêu rõ quy ước ngược lại của Slide thầy Tuấn / Fraden kèm ví dụ", pts: 0.5 }
-      ]
-    },
-    {
       id: "et1_02",
       chapter: "c5",
       points: 1,

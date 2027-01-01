@@ -4098,25 +4098,6 @@
     "source": "Đề thi 27/01/2026 (M02 C3 / M06 C3)"
   },
   {
-    "id": "r013",
-    "chapter": "c1",
-    "hasCalc": false,
-    "trap": true,
-    "prompt": "Cách phân biệt cảm biến Active (tích cực) và Passive (thụ động) theo hai giáo trình phổ biến trong môn ME4511:",
-    "options": [
-      "Theo Slide thầy An (Pallás-Areny): Active cần nguồn phụ bên ngoài (RTD, Strain gauge)",
-      "Theo Slide thầy Tuấn (Fraden): Active tự sinh tín hiệu không cần nguồn ngoài (Thermocouple, Piezo)",
-      "Hai bộ slide đều quy ước giống hệt nhau về tên gọi Active và Passive",
-      "Cảm biến Passive theo cả hai slide đều là loại có mạch vi điều khiển bên trong"
-    ],
-    "answers": [
-      0,
-      1
-    ],
-    "explanation": "Bẫy kinh điển nhất môn ME4511! Slide thầy An (tr.42) & Pallás-Areny định nghĩa NGƯỢC tên gọi với Slide thầy Tuấn (tr.4, chuẩn Fraden). Khi thi luôn đọc kỹ ngữ cảnh 'tự phát áp' vs 'cần nguồn nuôi'.",
-    "source": "Slide thầy An tr.42 · Slide thầy Tuấn tr.4"
-  },
-  {
     "id": "r014",
     "chapter": "c4",
     "hasCalc": false,
@@ -4154,42 +4135,6 @@
     ],
     "explanation": "Theo chuẩn IEEE 1451 (Slide thầy An tr.57), STIM (Smart Transducer Interface Module) là khối giao tiếp thông minh và TEDS (Transducer Electronic Data Sheet) lưu sẵn dữ liệu hiệu chuẩn/nhận dạng để hệ thống tự cấu hình.",
     "source": "Slide thầy An tr.57"
-  },
-  {
-    "id": "x001",
-    "chapter": "c1",
-    "hasCalc": false,
-    "trap": true,
-    "prompt": "Theo quy ước trong Slide thầy An (giáo trình Pallás-Areny), cảm biến tích cực (Active / Modulating sensor) là loại:",
-    "options": [
-      "Chỉ xuất tín hiệu nhị phân 0 hoặc 1",
-      "Cần nguồn năng lượng kích thích phụ từ bên ngoài để tạo ra tín hiệu đầu ra",
-      "Tự sinh điện áp hoặc điện tích mà không cần nguồn phụ",
-      "Luôn chỉ có đúng 2 dây kết nối"
-    ],
-    "answers": [
-      1
-    ],
-    "explanation": "Slide thầy An (tr.42) & Pallás-Areny (tr.17) định nghĩa Active (modulating) = cần nguồn kích thích phụ (RTD, Strain gauge, Thermistor). Lưu ý Slide thầy Tuấn (theo Fraden) gọi ngược lại.",
-    "source": "Slide thầy An tr.42 · Pallás-Areny tr.17"
-  },
-  {
-    "id": "x002",
-    "chapter": "c1",
-    "hasCalc": false,
-    "trap": true,
-    "prompt": "Theo quy ước trong Slide thầy Tuấn (giáo trình Fraden), cảm biến TỰ hoạt động không cần nguồn ngoài (dạng máy phát sinh Q/V/I) được gọi là:",
-    "options": [
-      "Cảm biến cân bằng (Null-type sensor)",
-      "Cảm biến vi sai điện trở",
-      "Cảm biến thụ động (Passive sensor)",
-      "Cảm biến tích cực/chủ động (Active sensor)"
-    ],
-    "answers": [
-      3
-    ],
-    "explanation": "Theo Fraden (Slide thầy Tuấn tr.4): Active = tự phát (Thermocouple, Piezo); Passive = cần nguồn ngoài (RTD, Strain gauge, Thermistor).",
-    "source": "Slide thầy Tuấn tr.4 (Fraden)"
   },
   {
     "id": "x003",
@@ -4576,26 +4521,6 @@
     ],
     "explanation": "Quy đổi về chuẩn 0°C: V_T/0 = V_T/20 + V₂0/0 = 3.167 + 1.019 = 4.186 mV.",
     "source": "Ngân hàng bổ sung (C238)"
-  },
-  {
-    "id": "m239",
-    "chapter": "c1",
-    "hasCalc": false,
-    "trap": true,
-    "prompt": "Nhận định nào sau đây đúng về sự khác biệt quy ước phân loại cảm biến tích cực (active) và cảm biến thụ động (passive) giữa các tài liệu giảng dạy trong học phần?",
-    "options": [
-      "Theo Slide thầy Tuấn, cảm biến cần nguồn cung cấp ngoài (dạng trở kháng R, L, C) được gọi là cảm biến thụ động (passive)",
-      "Theo Slide thầy An và giáo trình Pallas-Areny, cảm biến cần nguồn kích thích ngoài được gọi là cảm biến tích cực (active / modulating)",
-      "Giáo trình Pallas-Areny khuyến nghị dùng cặp thuật ngữ modulating và self-generating để tránh nhầm lẫn do các tác giả quy ước ngược nhau",
-      "Mọi giáo trình trong học phần đều thống nhất gọi cặp nhiệt điện (thermocouple) là cảm biến thụ động"
-    ],
-    "answers": [
-      0,
-      1,
-      2
-    ],
-    "explanation": "Slide thầy Tuấn quy ước ngược lại với Slide thầy An và Pallas-Areny (nơi Pallas-Areny đề xuất dùng modulating và self-generating để tránh nhầm lẫn); cặp nhiệt điện được gọi là active trong Slide thầy Tuấn và passive (self-generating) trong Pallas-Areny.",
-    "source": "Ngân hàng bổ sung (C239)"
   },
   {
     "id": "m240",
