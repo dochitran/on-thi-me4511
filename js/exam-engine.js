@@ -87,26 +87,33 @@
 
   function computeMixTargets(totalCount, answerMix) {
     if (answerMix === "single") return { 1: totalCount, 2: 0, 3: 0 };
-    if (answerMix === "mixed") return null;
-    // Exact confirmed exam ratio for 14 questions: 7 single, 6 double, 1 triple
-    if (totalCount === 14) return { 1: 7, 2: 6, 3: 1 };
-    const n3 = Math.max(1, Math.round(totalCount * (1 / 14)));
-    const n1 = Math.round(totalCount * 0.5);
-    const n2 = Math.max(0, totalCount - n1 - n3);
-    return { 1: n1, 2: n2, 3: n3 };
+    if (answerMix === "7-6-1") {
+      // Optional fixed ratio for 14 questions: 7 single, 6 double, 1 triple
+      if (totalCount === 14) return { 1: 7, 2: 6, 3: 1 };
+      const n3 = Math.max(1, Math.round(totalCount * (1 / 14)));
+      const n1 = Math.round(totalCount * 0.5);
+      const n2 = Math.max(0, totalCount - n1 - n3);
+      return { 1: n1, 2: n2, 3: n3 };
+    }
+    // Default ("mixed"): single unified pool across 1–3 answer MCQs
+    return null;
   }
 
   function orderedSelect(candidates, need, preferCalc, priority, state) {
     if (need <= 0 || candidates.length === 0) return [];
+    const pickSub = (sub, n) => (priority === "balanced"
+      ? pickBalancedMcqs(sub, n, priority, state)
+      : prioritizePool(sub, priority, state).slice(0, n));
     if (typeof preferCalc === "number") {
-      const calcItems = prioritizePool(candidates.filter((q) => q.hasCalc), priority, state);
-      const theoryItems = prioritizePool(candidates.filter((q) => !q.hasCalc), priority, state);
-      const wantC = Math.max(0, Math.min(preferCalc, calcItems.length, need));
-      const picked = calcItems.slice(0, wantC);
-      const theoryTake = Math.min(need - picked.length, theoryItems.length);
-      picked.push(...theoryItems.slice(0, theoryTake));
+      const calcPool = candidates.filter((q) => q.hasCalc);
+      const theoryPool = candidates.filter((q) => !q.hasCalc);
+      const wantC = Math.max(0, Math.min(preferCalc, calcPool.length, need));
+      const picked = pickSub(calcPool, wantC);
+      const theoryTake = Math.min(need - picked.length, theoryPool.length);
+      picked.push(...pickSub(theoryPool, theoryTake));
       if (picked.length < need) {
-        picked.push(...calcItems.slice(wantC, wantC + (need - picked.length)));
+        const usedIds = new Set(picked.map((q) => q.id));
+        picked.push(...pickSub(calcPool.filter((q) => !usedIds.has(q.id)), need - picked.length));
       }
       return picked;
     }
@@ -356,7 +363,7 @@
   function getCycleStats(options, state) {
     const opts = Object.assign({
       includeCalc: true,
-      answerMix: "7-6-1",
+      answerMix: "mixed",
       essayStructure: "2calc_15",
       chapters: null
     }, options || {});
@@ -405,10 +412,10 @@
     const opts = Object.assign({
       includeCalc: true,
       noRepeat: true,
-      answerMix: "7-6-1",
+      answerMix: "mixed",
       essayStructure: "2calc_15",
       durationMin: 0,
-      mcqCount: 14,
+      mcqCount: 20,
       calcCount: "auto",
       priority: "balanced",
       chapters: null,
@@ -422,12 +429,14 @@
       : null;
     const chapterMcq = chSet ? allMcq.filter((q) => chSet.has(q.chapter)) : allMcq;
     const mcqPool = chapterMcq.length > 0 ? chapterMcq : allMcq;
-    const requestedCount = Math.max(1, Math.min(Number(opts.mcqCount) || 14, allMcq.length));
+    const requestedCount = Math.max(1, Math.min(Number(opts.mcqCount) || 20, allMcq.length));
 
     let calcTarget = 0;
     if (opts.includeCalc) {
       if (opts.calcCount === "auto" || opts.calcCount == null) {
-        calcTarget = requestedCount === 14 ? 2 : Math.max(1, Math.round(requestedCount * 0.2));
+        calcTarget = opts.answerMix === "mixed"
+          ? null // draw naturally from the unified pool without starving theory/calc
+          : (requestedCount === 14 ? 2 : Math.max(1, Math.round(requestedCount * 0.2)));
       } else {
         calcTarget = Math.max(0, Number(opts.calcCount) || 0);
       }
@@ -438,7 +447,7 @@
       mcqPool,
       allMcq,
       requestedCount,
-      opts.answerMix || "7-6-1",
+      opts.answerMix || "mixed",
       opts.priority || "balanced",
       state,
       Boolean(opts.includeCalc),
@@ -455,7 +464,7 @@
       createdAt: new Date().toISOString(),
       includeCalc: Boolean(opts.includeCalc),
       noRepeat: noRepeat,
-      answerMix: opts.answerMix || "7-6-1",
+      answerMix: opts.answerMix || "mixed",
       essayStructure: essay.structure,
       durationMin: Number(opts.durationMin) || 0,
       mcqMaxPts: mcqMaxPts,
@@ -520,8 +529,8 @@
 
   function answerMixLabel(mix) {
     if (mix === "single") return "Chỉ 1 đáp án";
-    if (mix === "mixed") return "Trộn tự do 1–3 đáp án";
-    return "7 câu 1ĐA · 6 câu 2ĐA · 1 câu 3ĐA (ẩn)";
+    if (mix === "7-6-1") return "7 câu 1ĐA · 6 câu 2ĐA · 1 câu 3ĐA (ẩn)";
+    return "Trộn đều 1–3 đáp án (1 vòng chung)";
   }
 
   function formatTime(totalSec) {

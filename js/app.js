@@ -240,7 +240,7 @@
       const stats = review.computeDashboardStats(mcqQuestions, chapters, store.getState());
       const activeChapters = Array.isArray(cfg.chapters) && cfg.chapters.length ? cfg.chapters : chapters.map((c) => c.id);
       const selectedEssayIds = Array.isArray(cfg.selectedEssayIds) ? cfg.selectedEssayIds : [];
-      const mcqCountCfg = Number(cfg.mcqCount) || 14;
+      const mcqCountCfg = Number(cfg.mcqCount) || 20;
       const priorityCfg = cfg.priority || "balanced";
       const calcCountCfg = cfg.calcCount == null ? "auto" : cfg.calcCount;
       const showMixer = Boolean(cfg.showMixer) || cfg.essayStructure === "manual";
@@ -250,7 +250,7 @@
       const availTheory = poolInChapters.filter((q) => !q.hasCalc).length;
       const availCalc = poolInChapters.filter((q) => q.hasCalc).length;
       const essayPool = essayQuestions.filter((e) => e.hasCalc).concat(essayQuestions.filter((e) => !e.hasCalc));
-      const answerMixCfg = cfg.answerMix || "7-6-1";
+      const answerMixCfg = cfg.answerMix || "mixed";
       const noRepeatCfg = cfg.noRepeat !== false;
       const cycleStats = exam.getCycleStats(cfg, store.getState());
       const arityRemText = answerMixCfg === "single"
@@ -288,7 +288,7 @@
               <div class="choice-row">
                 ${[10, 14, 20, 30].map((n) => `
                   <button type="button" class="choice-pill ${mcqCountCfg === n ? "is-active" : ""}" data-mix-count="${n}">
-                    ${n === 14 ? "14 câu (chuẩn)" : n + " câu"}
+                    ${n === 20 ? "20 câu (chuẩn)" : n + " câu"}
                   </button>
                 `).join("")}
               </div>
@@ -307,8 +307,8 @@
             <div class="field-group">
               <span class="field-label">Cơ cấu số đáp án đúng (luôn ẩn dấu hiệu từng câu)</span>
               <div class="choice-row">
-                <button type="button" class="choice-pill ${answerMixCfg === "7-6-1" ? "is-active" : ""}" data-mix-ans="7-6-1">Chuẩn (7×1ĐA · 6×2ĐA · 1×3ĐA)</button>
-                <button type="button" class="choice-pill ${answerMixCfg === "mixed" ? "is-active" : ""}" data-mix-ans="mixed">Trộn tự do 1–3</button>
+                <button type="button" class="choice-pill ${answerMixCfg === "mixed" ? "is-active" : ""}" data-mix-ans="mixed">Trộn đều 1–3ĐA (1 vòng)</button>
+                <button type="button" class="choice-pill ${answerMixCfg === "7-6-1" ? "is-active" : ""}" data-mix-ans="7-6-1">Cũ (7×1ĐA · 6×2ĐA · 1×3ĐA)</button>
                 <button type="button" class="choice-pill ${answerMixCfg === "single" ? "is-active" : ""}" data-mix-ans="single">Chỉ 1 đáp án</button>
               </div>
             </div>
@@ -317,7 +317,7 @@
             <div class="field-group">
               <span class="field-label">Số câu tính toán trong phần TN (hiện có ${availCalc} câu trong các chương đã chọn)</span>
               <div class="choice-row">
-                <button type="button" class="choice-pill ${calcCountCfg === "auto" ? "is-active" : ""}" data-mix-calc="auto">Tự động (~2 câu)</button>
+                <button type="button" class="choice-pill ${calcCountCfg === "auto" ? "is-active" : ""}" data-mix-calc="auto">Tự động</button>
                 ${[1, 2, 3, 4, 5].map((k) => `
                   <button type="button" class="choice-pill ${Number(calcCountCfg) === k && calcCountCfg !== "auto" ? "is-active" : ""}" data-mix-calc="${k}">${k} câu</button>
                 `).join("")}
@@ -356,7 +356,7 @@
         <header class="page-head">
           <div>
             <h1 class="page-title">Đề thi thử ME4511</h1>
-            <p class="page-lead"><strong>14 câu trắc nghiệm (7.0đ: 7 câu 1ĐA, 6 câu 2ĐA, 1 câu 3ĐA — ẩn dấu hiệu từng câu)</strong> + <strong>2 câu tự luận tính toán (3.0đ)</strong>, tổng hợp từ ngân hàng 200 câu, đề thi thật 27/01/2026 và slide thầy An/thầy Tuấn.</p>
+            <p class="page-lead"><strong>20 câu trắc nghiệm (7.0đ: 0,35đ/câu, trộn đều 1–3 đáp án trong 1 vòng — ẩn dấu hiệu từng câu)</strong> + <strong>2 câu tự luận tính toán (3.0đ)</strong>, đi hết kho ~15 đề mới lặp lại.</p>
           </div>
         </header>
 

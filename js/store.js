@@ -13,13 +13,14 @@
       examHistory: [],   // [{ id, createdAt, includeCalc, answerMix, essayStructure, mcqScore, essayScore, totalScore, durationUsedSec, correctCount, totalMcq }]
       seenExamMcqIds: [],   // MCQ IDs already drawn in current non-repeating exam cycle
       seenExamEssayIds: [], // Essay IDs already drawn in current non-repeating exam cycle
+      configVersion: 3,
       lastExamConfig: {
         includeCalc: true,
         noRepeat: true,
-        answerMix: "7-6-1",        // "7-6-1" | "mixed" | "single"
+        answerMix: "mixed",        // "mixed" | "7-6-1" | "single"
         essayStructure: "2calc_15", // "2calc_15" | "2calc_21" | "manual"
         durationMin: 0,
-        mcqCount: 14,
+        mcqCount: 20,
         calcCount: "auto",         // "auto" | number (0..6)
         priority: "balanced",      // "balanced" | "trap" | "weak"
         chapters: ["c1", "c2", "c3", "c4", "c5", "c6"],
@@ -33,8 +34,14 @@
     const base = createDefaultState();
     if (!incoming || typeof incoming !== "object") return base;
     const cfg = incoming.lastExamConfig && typeof incoming.lastExamConfig === "object"
-      ? incoming.lastExamConfig
+      ? Object.assign({}, incoming.lastExamConfig)
       : {};
+    // One-time migration to v3 defaults: 20 mixed MCQs in one unified non-repeating pool
+    const incomingVer = Number(incoming.configVersion) || 0;
+    if (incomingVer < 3) {
+      cfg.mcqCount = 20;
+      cfg.answerMix = "mixed";
+    }
     return {
       theme: incoming.theme === "dark" ? "dark" : "light",
       answered: incoming.answered && typeof incoming.answered === "object" ? incoming.answered : {},
@@ -43,6 +50,7 @@
       examHistory: Array.isArray(incoming.examHistory) ? incoming.examHistory.slice(0, MAX_HISTORY) : [],
       seenExamMcqIds: Array.isArray(incoming.seenExamMcqIds) ? Array.from(new Set(incoming.seenExamMcqIds)) : [],
       seenExamEssayIds: Array.isArray(incoming.seenExamEssayIds) ? Array.from(new Set(incoming.seenExamEssayIds)) : [],
+      configVersion: 3,
       lastExamConfig: Object.assign(base.lastExamConfig, cfg)
     };
   }
