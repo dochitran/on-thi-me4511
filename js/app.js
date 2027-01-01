@@ -16,15 +16,13 @@
   let examMcqGrade = null;
 
   let reviewState = {
-    subMode: "flashcard", // "flashcard" | "quiz"
     chapter: "all",
     calcMode: "all",      // "none" | "all" | "only"
-    answerCount: "all",   // "all" | "1" | "2" | "3"
+    answerCount: "all",   // "all" | "1" | "2" | "3" | "4"
     status: "all",        // "all" | "unseen" | "wrong" | "review" | "mastered" | "trap"
     query: "",
     orderIds: null,
     index: 0,
-    flipped: false,
     quizSelection: {},    // { [qId]: number[] }
     quizChecked: {}       // { [qId]: boolean }
   };
@@ -69,6 +67,9 @@
     return (indices || []).slice().sort((a, b) => a - b).map((i) => LETTERS[i]).join(", ");
   }
 
+  const CHECK_SVG = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3.5 8.5 6.5 11.5 12.5 4.5"/></svg>`;
+  const CROSS_SVG = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg>`;
+
   function renderOptionButtons(q, opts) {
     const { selected, revealed, disabled, dataAttr } = opts;
     const selArr = exam.normalizeSelection(selected);
@@ -78,16 +79,20 @@
       const isSel = selArr.includes(oi);
       const isExp = expected.includes(oi);
       let flagHtml = "";
+      let boxIcon = isSel ? CHECK_SVG : "";
       if (!revealed && isSel) cls.push("is-selected");
       if (revealed) {
         if (isExp && isSel) {
           cls.push("is-correct");
+          boxIcon = CHECK_SVG;
           flagHtml = `<span class="opt-flag is-ok">Đúng</span>`;
         } else if (isExp && !isSel) {
           cls.push("is-missed");
+          boxIcon = CHECK_SVG;
           flagHtml = `<span class="opt-flag is-miss">Thiếu</span>`;
         } else if (!isExp && isSel) {
           cls.push("is-wrong");
+          boxIcon = CROSS_SVG;
           flagHtml = `<span class="opt-flag is-err">Sai</span>`;
         }
       }
@@ -96,6 +101,7 @@
         : `data-rq-opt="${oi}"`;
       return `
         <button type="button" class="${cls.join(" ")}" ${attrs} aria-pressed="${isSel}" ${disabled ? "disabled" : ""}>
+          <span class="opt-check" aria-hidden="true">${boxIcon}</span>
           <span class="opt-letter">${LETTERS[oi]}</span>
           <span>${escapeHtml(opt)}</span>
           ${flagHtml}
@@ -127,12 +133,6 @@
     stopTimer();
     currentExam = null;
     renderExamView();
-  }
-
-  function toggleFlashcardFlip() {
-    reviewState.flipped = !reviewState.flipped;
-    const fc = document.getElementById("flashcard-el");
-    if (fc) fc.classList.toggle("is-flipped", reviewState.flipped);
   }
 
   function toggleReviewQuizOption(q, optIdx) {
@@ -662,6 +662,8 @@
           const isOn = nextSel.includes(Number(b.dataset.opt));
           b.classList.toggle("is-selected", isOn);
           b.setAttribute("aria-pressed", String(isOn));
+          const chk = b.querySelector(".opt-check");
+          if (chk) chk.innerHTML = isOn ? CHECK_SVG : "";
         });
         const doneCount = currentExam.mcqs.filter((q) => exam.normalizeSelection(examAnswers[q.id]).length > 0).length;
         const topCnt = document.getElementById("exam-answered-count");
@@ -766,7 +768,7 @@
       : `Đã chấm trắc nghiệm: ${examMcqGrade.score.toFixed(1)}/7.0đ. Tự tick rubric tự luận nhé.`);
   }
 
-  // ===================== VIEW 2: QUICK REVIEW & FLASHCARD =====================
+  // ===================== VIEW 2: QUICK REVIEW =====================
   function getFilteredReviewList() {
     const base = review.filterMcqs(mcqQuestions, reviewState, store.getState());
     if (!reviewState.orderIds) return base;
@@ -787,12 +789,8 @@
     root.innerHTML = `
       <header class="page-head">
         <div>
-          <h1 class="page-title">Ôn tập nhanh &amp; Flashcard</h1>
-          <p class="page-lead">Lọc theo chương, bật/tắt câu tính toán và đánh dấu những câu cần ôn lại. Phím tắt: <span class="mono">←/→</span> chuyển câu, <span class="mono">Space</span> lật thẻ.</p>
-        </div>
-        <div class="segmented" role="tablist" aria-label="Kiểu ôn tập">
-          <button type="button" class="seg-btn ${reviewState.subMode === "flashcard" ? "is-active" : ""}" data-rmode="flashcard">Flashcard</button>
-          <button type="button" class="seg-btn ${reviewState.subMode === "quiz" ? "is-active" : ""}" data-rmode="quiz">Trắc nghiệm nhanh</button>
+          <h1 class="page-title">Ôn tập nhanh theo chương</h1>
+          <p class="page-lead">Tích vào các ô vuông bạn chọn rồi bấm <strong>OK · Xem đáp án</strong> để đối chiếu ngay. Phím tắt: <span class="mono">1–4</span> tích chọn, <span class="mono">Enter</span> xem đáp án, <span class="mono">←/→</span> chuyển câu.</p>
         </div>
       </header>
 
@@ -833,19 +831,10 @@
       <div id="review-body"></div>
     `;
 
-    root.querySelectorAll("[data-rmode]").forEach((b) => {
-      b.addEventListener("click", () => {
-        reviewState.subMode = b.dataset.rmode;
-        reviewState.flipped = false;
-        root.querySelectorAll("[data-rmode]").forEach((x) => x.classList.toggle("is-active", x === b));
-        renderReviewBody();
-      });
-    });
     root.querySelectorAll("[data-rcalc]").forEach((b) => {
       b.addEventListener("click", () => {
         reviewState.calcMode = b.dataset.rcalc;
         reviewState.index = 0;
-        reviewState.flipped = false;
         root.querySelectorAll("[data-rcalc]").forEach((x) => x.classList.toggle("is-active", x === b));
         renderReviewBody();
       });
@@ -853,31 +842,26 @@
     document.getElementById("rev-chapter").addEventListener("change", (e) => {
       reviewState.chapter = e.target.value;
       reviewState.index = 0;
-      reviewState.flipped = false;
       renderReviewBody();
     });
     document.getElementById("rev-anscount").addEventListener("change", (e) => {
       reviewState.answerCount = e.target.value;
       reviewState.index = 0;
-      reviewState.flipped = false;
       renderReviewBody();
     });
     document.getElementById("rev-status").addEventListener("change", (e) => {
       reviewState.status = e.target.value;
       reviewState.index = 0;
-      reviewState.flipped = false;
       renderReviewBody();
     });
     document.getElementById("rev-query").addEventListener("input", (e) => {
       reviewState.query = e.target.value;
       reviewState.index = 0;
-      reviewState.flipped = false;
       renderReviewBody();
     });
     document.getElementById("rev-shuffle").addEventListener("click", () => {
       reviewState.orderIds = exam.shuffle(mcqQuestions).map((q) => q.id);
       reviewState.index = 0;
-      reviewState.flipped = false;
       showToast("Đã trộn ngẫu nhiên thứ tự câu hỏi.");
       renderReviewBody();
     });
@@ -899,57 +883,18 @@
           <button type="button" class="btn btn-sm" id="rev-reset-filter">Xóa bộ lọc</button>
         </div>
       `;
-    } else if (reviewState.subMode === "flashcard") {
-      const q = list[reviewState.index];
-      const fcStatus = store.getState().flashcards[q.id];
-      const statusBadge = fcStatus === "mastered"
-        ? `<span class="tag tag-ch">Đã nhớ</span>`
-        : fcStatus === "review"
-          ? `<span class="tag tag-trap">Cần ôn lại</span>`
-          : "";
-
-      bodyHtml = `
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; font-size:0.88rem; color:var(--text-secondary);">
-          <span>Thẻ <strong class="mono" style="color:var(--text);">${reviewState.index + 1}/${list.length}</strong></span>
-          <span>Bấm vào thẻ hoặc nhấn <span class="mono">Space</span> để lật</span>
-        </div>
-
-        <div class="flashcard-stage">
-          <div class="flashcard ${reviewState.flipped ? "is-flipped" : ""}" id="flashcard-el" tabindex="0" role="button" aria-label="Lật thẻ flashcard">
-            <div class="fc-face fc-front">
-              <div class="q-head">${renderTags(q, statusBadge)}</div>
-              <p class="fc-prompt">${escapeHtml(q.prompt)}</p>
-              <span class="fc-hint">Mặt trước · Chạm để xem đáp án và giải thích</span>
-            </div>
-            <div class="fc-face fc-back">
-              <div>
-                <div class="q-head">${renderTags(q, statusBadge)}</div>
-                <div class="fc-answer" style="white-space:pre-line;">${exam.getCorrectAnswers(q).map((ai) => `${LETTERS[ai]}. ${escapeHtml(q.options[ai])}`).join("\n")}</div>
-                <p style="margin:0; font-size:0.95rem; line-height:1.58; color:var(--text-secondary);">${escapeHtml(q.explanation)}</p>
-              </div>
-              <span class="fc-hint">Nguồn: ${escapeHtml(q.source)}</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="fc-controls">
-          <div style="display:flex; gap:8px;">
-            <button type="button" class="btn btn-sm" id="fc-prev" ${reviewState.index === 0 ? "disabled" : ""}>← Trước</button>
-            <button type="button" class="btn btn-sm" id="fc-flip">Lật thẻ</button>
-            <button type="button" class="btn btn-sm" id="fc-next" ${reviewState.index >= list.length - 1 ? "disabled" : ""}>Tiếp →</button>
-          </div>
-          <div style="display:flex; gap:8px;">
-            <button type="button" class="btn btn-sm" id="fc-mark-review">Cần ôn lại</button>
-            <button type="button" class="btn btn-primary btn-sm" id="fc-mark-mastered">Đã nhớ</button>
-          </div>
-        </div>
-      `;
     } else {
       const q = list[reviewState.index];
       const sel = exam.normalizeSelection(reviewState.quizSelection[q.id]);
       const expected = exam.getCorrectAnswers(q);
       const isChecked = Boolean(reviewState.quizChecked[q.id]);
       const isOk = isChecked && exam.isExactMatch(sel, expected);
+      const fcStatus = store.getState().flashcards[q.id];
+      const statusBadge = fcStatus === "mastered"
+        ? `<span class="tag tag-ch">Đã nhớ</span>`
+        : fcStatus === "review"
+          ? `<span class="tag tag-trap">Cần ôn lại</span>`
+          : "";
       const optsHtml = renderOptionButtons(q, {
         selected: sel,
         revealed: isChecked,
@@ -962,16 +907,16 @@
           <div class="q-head" style="justify-content:space-between;">
             <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
               <span class="q-num">Câu ${reviewState.index + 1}/${list.length}</span>
-              ${renderTags(q)}
+              ${renderTags(q, statusBadge)}
             </div>
             ${isChecked ? `<button type="button" class="btn btn-sm" id="rq-retry">Làm lại câu này</button>` : ""}
           </div>
           <p class="q-prompt">${escapeHtml(q.prompt)}</p>
           <div class="opt-list">${optsHtml}</div>
           ${!isChecked ? `
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:12px;">
-              <span style="font-size:0.84rem; color:var(--text-muted);">Đã chọn: <strong class="mono">${sel.length ? formatAnswerLetters(sel) : "—"}</strong></span>
-              <button type="button" class="btn btn-primary btn-sm" id="rq-check">Kiểm tra đáp án</button>
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:14px;">
+              <span style="font-size:0.86rem; color:var(--text-muted);">Đã tích: <strong class="mono">${sel.length ? formatAnswerLetters(sel) : "Chưa chọn"}</strong></span>
+              <button type="button" class="btn btn-primary" id="rq-check">OK · Xem đáp án</button>
             </div>
           ` : `
             <div class="explain-box">
@@ -982,9 +927,14 @@
         </div>
 
         <div class="fc-controls">
-          <button type="button" class="btn btn-sm" id="fc-prev" ${reviewState.index === 0 ? "disabled" : ""}>← Câu trước</button>
-          <span style="font-size:0.84rem; color:var(--text-muted);">Phím 1–4 bật/tắt đáp án · Enter kiểm tra</span>
-          <button type="button" class="btn btn-primary btn-sm" id="fc-next" ${reviewState.index >= list.length - 1 ? "disabled" : ""}>Câu tiếp →</button>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm" id="fc-prev" ${reviewState.index === 0 ? "disabled" : ""}>← Câu trước</button>
+            <button type="button" class="btn btn-primary btn-sm" id="fc-next" ${reviewState.index >= list.length - 1 ? "disabled" : ""}>Câu tiếp →</button>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm" id="fc-mark-review">Cần ôn lại</button>
+            <button type="button" class="btn btn-sm" id="fc-mark-mastered">Đã nhớ</button>
+          </div>
         </div>
       `;
     }
@@ -1002,16 +952,10 @@
       renderReviewView();
     });
 
-    const cardEl = document.getElementById("flashcard-el");
-    if (cardEl) cardEl.addEventListener("click", toggleFlashcardFlip);
-    const flipBtn = document.getElementById("fc-flip");
-    if (flipBtn) flipBtn.addEventListener("click", toggleFlashcardFlip);
-
     const prevBtn = document.getElementById("fc-prev");
     if (prevBtn) prevBtn.addEventListener("click", () => {
       if (reviewState.index > 0) {
         reviewState.index -= 1;
-        reviewState.flipped = false;
         renderReviewBody();
       }
     });
@@ -1019,7 +963,6 @@
     if (nextBtn) nextBtn.addEventListener("click", () => {
       if (reviewState.index < list.length - 1) {
         reviewState.index += 1;
-        reviewState.flipped = false;
         renderReviewBody();
       }
     });
@@ -1029,7 +972,6 @@
       markReview.addEventListener("click", () => {
         store.setFlashcardStatus(list[reviewState.index].id, "review");
         if (reviewState.index < list.length - 1) reviewState.index += 1;
-        reviewState.flipped = false;
         showToast("Đã đánh dấu: Cần ôn lại.");
         renderReviewBody();
       });
@@ -1040,7 +982,6 @@
       markMastered.addEventListener("click", () => {
         store.setFlashcardStatus(list[reviewState.index].id, "mastered");
         if (reviewState.index < list.length - 1) reviewState.index += 1;
-        reviewState.flipped = false;
         showToast("Đã đánh dấu: Đã nhớ.");
         renderReviewBody();
       });
@@ -1344,7 +1285,6 @@
         reviewState.status = "all";
         reviewState.query = "";
         reviewState.index = 0;
-        reviewState.flipped = false;
         switchView("review");
       });
     });
@@ -1444,7 +1384,7 @@
           <span class="score-val">${stats.accuracyPct}%</span>
         </div>
         <div class="score-cell">
-          <span class="score-label">Đang nhớ (Flashcard)</span>
+          <span class="score-label">Đã đánh dấu nhớ</span>
           <span class="score-val">${stats.masteredCount}</span>
         </div>
       </div>
@@ -1469,7 +1409,6 @@
         reviewState.status = "all";
         reviewState.query = "";
         reviewState.index = 0;
-        reviewState.flipped = false;
         switchView("review");
       });
     });
@@ -1493,8 +1432,6 @@
       reviewState.quizSelection = {};
       reviewState.quizChecked = {};
       reviewState.index = 0;
-      reviewState.flipped = false;
-      reviewState.subMode = "quiz";
       switchView("review");
     });
 
@@ -1560,27 +1497,26 @@
 
     if (e.key === "ArrowRight" && reviewState.index < list.length - 1) {
       reviewState.index += 1;
-      reviewState.flipped = false;
       renderReviewBody();
     } else if (e.key === "ArrowLeft" && reviewState.index > 0) {
       reviewState.index -= 1;
-      reviewState.flipped = false;
       renderReviewBody();
-    } else if (e.key === " " && reviewState.subMode === "flashcard") {
-      const focused = document.activeElement;
-      if (focused && (focused.tagName === "BUTTON" || focused.tagName === "A") && focused.id !== "flashcard-el") return;
-      e.preventDefault();
-      toggleFlashcardFlip();
-    } else if (["1", "2", "3", "4"].includes(e.key) && reviewState.subMode === "quiz") {
+    } else if (["1", "2", "3", "4"].includes(e.key)) {
       const q = list[reviewState.index];
       if (!reviewState.quizChecked[q.id]) {
         toggleReviewQuizOption(q, Number(e.key) - 1);
       }
-    } else if (e.key === "Enter" && reviewState.subMode === "quiz") {
+    } else if (e.key === "Enter") {
+      const focused = document.activeElement;
+      if (focused && focused.tagName === "BUTTON") return;
       const q = list[reviewState.index];
       if (!reviewState.quizChecked[q.id]) {
         e.preventDefault();
         checkReviewQuizAnswer(q);
+      } else if (reviewState.index < list.length - 1) {
+        e.preventDefault();
+        reviewState.index += 1;
+        renderReviewBody();
       }
     }
   });
