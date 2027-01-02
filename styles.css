@@ -1627,6 +1627,107 @@ table.cmp-table {
   gap: 16px;
 }
 
+/* Numeric essay auto-grading inputs */
+.essay-inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.essay-input-row {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 140ms var(--ease), background-color 140ms var(--ease);
+}
+
+.essay-input-row.is-ok {
+  border-color: var(--mint);
+  background: var(--mint-soft);
+}
+
+.essay-input-row.is-err {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.essay-input-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.essay-input-pts {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--mint-soft-text);
+  white-space: nowrap;
+}
+
+.essay-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.essay-num-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  font-family: var(--font-mono);
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.essay-num-input:focus {
+  border-color: var(--mint);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--mint-ring);
+}
+
+.essay-num-input[readonly] {
+  opacity: 0.92;
+}
+
+.essay-input-unit {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.essay-input-feedback {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.essay-input-row.is-ok .essay-input-feedback {
+  color: var(--mint-soft-text);
+}
+
+.essay-input-row.is-err .essay-input-feedback {
+  color: var(--danger);
+}
+
+.essay-textarea-compact {
+  min-height: 76px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

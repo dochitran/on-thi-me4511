@@ -7,6 +7,8 @@
   let currentExam = null;
   let examAnswers = {};
   let examEssayNotes = {};
+  let examEssayInputs = {};
+  let examManualRubric = {};
   let examRubricChecks = {};
   let examSubmitted = false;
   let examSavedId = null;
@@ -24,11 +26,14 @@
     orderIds: null,
     index: 0,
     revealed: {},          // { [essayId]: boolean }
+    manualRubric: {},      // { [essayId]: boolean }
     // Set mode (2 essays = 3.0đ)
     setStructure: "2calc_15",
     setDurationMin: 0,
     currentSet: null,
     setNotes: {},
+    setInputs: {},
+    setManualRubric: {},
     setRubric: {},
     setSubmitted: false,
     setSavedId: null,
@@ -156,6 +161,65 @@
 
   function getEssayItemScore(item, checkedMap) {
     return item.rubric.reduce((s, r, ri) => s + (checkedMap[ri] ? r.pts : 0), 0);
+  }
+
+  function hasNumericInputs(item) {
+    return Array.isArray(item && item.inputs) && item.inputs.length > 0;
+  }
+
+  function computeEffectiveEssayScore(item, valuesMap, rubricMap, useManual) {
+    if (!useManual && hasNumericInputs(item)) {
+      return exam.gradeEssayItemInputs(item, valuesMap || {}).earnedPts;
+    }
+    return getEssayItemScore(item, rubricMap || {});
+  }
+
+  function computeEffectiveSetScore(essays, inputsById, rubricById, manualFlagsById) {
+    const sum = (essays || []).reduce((acc, item) => (
+      acc + computeEffectiveEssayScore(item, inputsById[item.id], rubricById[item.id], Boolean(manualFlagsById[item.id]))
+    ), 0);
+    const cap = (essays || []).reduce((acc, item) => acc + item.points, 0) || 3;
+    return Number(Math.min(cap, sum).toFixed(2));
+  }
+
+  function renderEssayInputsHtml(item, valuesMap, gradedInfo, disabled, prefix) {
+    if (!hasNumericInputs(item)) return "";
+    const vals = valuesMap || {};
+    const detailByKey = {};
+    if (gradedInfo && Array.isArray(gradedInfo.details)) {
+      gradedInfo.details.forEach((d) => { detailByKey[d.key] = d; });
+    }
+    return `
+      <div class="essay-inputs">
+        ${item.inputs.map((inp) => {
+          const val = vals[inp.key] == null ? "" : String(vals[inp.key]);
+          const d = detailByKey[inp.key];
+          const cls = ["essay-input-row"];
+          let feedbackHtml = "";
+          if (d) {
+            cls.push(d.ok ? "is-ok" : "is-err");
+            feedbackHtml = d.ok
+              ? `<div class="essay-input-feedback">Đúng +${fmtPts(d.earned)}đ</div>`
+              : `<div class="essay-input-feedback">${d.blank ? "Bỏ trống" : "Chưa đúng"} · Đáp án: ${escapeHtml(d.expectedDisplay)}</div>`;
+          }
+          const inputMode = inp.textAnswer != null ? "text" : "decimal";
+          const placeholder = inp.textAnswer != null ? "Nhập mã..." : "Nhập số...";
+          return `
+            <div class="${cls.join(" ")}">
+              <div class="essay-input-head">
+                <span>${escapeHtml(inp.label)}</span>
+                <span class="essay-input-pts">${fmtPts(inp.pts)}đ</span>
+              </div>
+              <div class="essay-input-wrap">
+                <input type="text" inputmode="${inputMode}" class="essay-num-input" data-${prefix}-eid="${item.id}" data-${prefix}-key="${inp.key}" value="${escapeHtml(val)}" placeholder="${placeholder}" ${disabled ? "readonly" : ""}>
+                ${inp.unit ? `<span class="essay-input-unit">${escapeHtml(inp.unit)}</span>` : ""}
+              </div>
+              ${feedbackHtml}
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `;
   }
 
   function resetToExamSetup() {
@@ -623,7 +687,9 @@
     }
 
     const answeredMcqCount = currentExam.mcqs.filter((q) => exam.normalizeSelection(examAnswers[q.id]).length > 0).length;
-    const essayScore = examSubmitted ? exam.scoreEssays(currentExam, examRubricChecks) : 0;
+    const essayScore = examSubmitted
+      ? computeEffectiveSetScore(currentExam.essays, examEssayInputs, examRubricChecks, examManualRubric)
+      : 0;
     const totalScore = examSubmitted && examMcqGrade ? Number((examMcqGrade.score + essayScore).toFixed(2)) : 0;
     const timerDisplay = currentExam.durationMin > 0
       ? exam.formatTime(examRemainingSec)
@@ -642,7 +708,7 @@
             ? `<button type="button" class="btn btn-sm" id="btn-save-score">Cập nhật điểm lưu</button>
                <button type="button" class="btn btn-primary btn-sm" id="btn-new-exam">Tạo đề mới</button>`
             : `<button type="button" class="btn btn-sm" id="btn-cancel-exam">Quay lại</button>
-               <button type="button" class="btn btn-primary btn-sm" id="btn-submit-exam">Nộp bài &amp; chấm TN</button>`
+               <button type="button" class="btn btn-primary btn-sm" id="btn-submit-exam">Nộp bài &amp; chấm điểm</button>`
           }
         </div>
       </div>
@@ -655,7 +721,7 @@
           <span class="score-val">${examMcqGrade.score.toFixed(2)} / 7.0</span>
         </div>
         <div class="score-cell">
-          <span class="score-label">Tự luận (tự tick theo rubric bên dưới)</span>
+          <span class="score-label">Tự luận (tự chấm số · chỉnh bằng rubric)</span>
           <span class="score-val" id="essay-score-live">${essayScore.toFixed(2)} / ${(currentExam.essayMaxPts || 3).toFixed(1)}</span>
         </div>
         <div class="score-cell is-total">
@@ -709,13 +775,23 @@
 
     const essayHtml = currentExam.essays.map((item, idx) => {
       const note = examEssayNotes[item.id] || "";
+      const inputsVal = examEssayInputs[item.id] || {};
       const checked = examRubricChecks[item.id] || {};
-      const itemEarned = getEssayItemScore(item, checked);
+      const gradedInputs = examSubmitted && hasNumericInputs(item)
+        ? exam.gradeEssayItemInputs(item, inputsVal)
+        : null;
+      const useManual = Boolean(examManualRubric[item.id]);
+      const itemEarned = examSubmitted
+        ? computeEffectiveEssayScore(item, inputsVal, checked, useManual)
+        : 0;
+      const scoreBadge = examSubmitted
+        ? `<span class="tag ${itemEarned >= item.points - 0.001 ? "tag-ch" : itemEarned > 0 ? "tag-calc" : "tag-wrong"} mono" id="essay-badge-${item.id}">${itemEarned.toFixed(2)} / ${item.points.toFixed(1)}đ</span>`
+        : "";
 
       const rubricHtml = examSubmitted ? `
         <div class="rubric-box">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-            <strong style="font-size:0.9rem;">Tự chấm theo ý chính (rubric)</strong>
+          <div class="essay-rubric-head">
+            <strong style="font-size:0.9rem;">Đáp án &amp; rubric chi tiết ${useManual ? "(đang chấm theo rubric)" : "(tự tick nếu muốn chỉnh tay)"}</strong>
             <span class="mono" style="font-size:0.86rem; color:var(--mint-soft-text);" id="essay-item-pts-${item.id}">${itemEarned.toFixed(2)} / ${item.points.toFixed(1)}đ</span>
           </div>
           ${item.rubric.map((r, ri) => `
@@ -737,9 +813,11 @@
             <span class="tag tag-ch">${escapeHtml(chapterShort(item.chapter))}</span>
             <span class="tag tag-pts mono">${item.points.toFixed(1)} điểm</span>
             ${item.hasCalc ? `<span class="tag tag-calc">Tính toán</span>` : ""}
+            ${scoreBadge}
           </div>
           <p class="q-prompt">${escapeHtml(item.prompt)}</p>
-          <textarea class="essay-textarea" data-essay-note="${item.id}" placeholder="Gạch nhanh các ý chính của bạn trước khi bấm nộp bài để tự đối chiếu rubric..." ${examSubmitted ? "readonly" : ""}>${escapeHtml(note)}</textarea>
+          ${renderEssayInputsHtml(item, inputsVal, gradedInputs, examSubmitted, "exinp")}
+          <textarea class="essay-textarea ${hasNumericInputs(item) ? "essay-textarea-compact" : ""}" data-essay-note="${item.id}" placeholder="${hasNumericInputs(item) ? "Ghi chú nháp (không bắt buộc — điểm tự chấm theo ô số phía trên)..." : "Gạch nhanh các ý chính của bạn trước khi bấm nộp bài để tự đối chiếu rubric..."}" ${examSubmitted ? "readonly" : ""}>${escapeHtml(note)}</textarea>
           ${rubricHtml}
         </article>
       `;
@@ -755,7 +833,7 @@
       ${!examSubmitted ? `
         <div class="action-bar" style="margin-top:20px;">
           <span style="font-size:0.9rem; color:var(--text-secondary);">Đã chọn <strong id="exam-answered-count-bottom">${answeredMcqCount}/${currentExam.mcqs.length}</strong> câu trắc nghiệm.</span>
-          <button type="button" class="btn btn-primary" id="btn-submit-exam-bottom">Nộp bài &amp; mở đáp án tự luận</button>
+          <button type="button" class="btn btn-primary" id="btn-submit-exam-bottom">Nộp bài &amp; chấm điểm</button>
         </div>
       ` : ""}
     `;
@@ -782,6 +860,14 @@
       });
     });
 
+    root.querySelectorAll("[data-exinp-key]").forEach((inp) => {
+      inp.addEventListener("input", () => {
+        const eid = inp.dataset.exinpEid;
+        if (!examEssayInputs[eid]) examEssayInputs[eid] = {};
+        examEssayInputs[eid][inp.dataset.exinpKey] = inp.value;
+      });
+    });
+
     root.querySelectorAll("[data-essay-note]").forEach((ta) => {
       ta.addEventListener("input", () => {
         examEssayNotes[ta.dataset.essayNote] = ta.value;
@@ -792,15 +878,18 @@
       cb.addEventListener("change", () => {
         const eid = cb.dataset.essayId;
         const ri = Number(cb.dataset.rubricIdx);
+        examManualRubric[eid] = true;
         if (!examRubricChecks[eid]) examRubricChecks[eid] = {};
         examRubricChecks[eid][ri] = cb.checked;
-        const eScore = exam.scoreEssays(currentExam, examRubricChecks);
+        const eScore = computeEffectiveSetScore(currentExam.essays, examEssayInputs, examRubricChecks, examManualRubric);
         const item = currentExam.essays.find((x) => x.id === eid);
         const itemPts = getEssayItemScore(item, examRubricChecks[eid]);
         const itemEl = document.getElementById("essay-item-pts-" + eid);
+        const badgeEl = document.getElementById("essay-badge-" + eid);
         const essayEl = document.getElementById("essay-score-live");
         const totalEl = document.getElementById("total-score-live");
         if (itemEl) itemEl.textContent = `${itemPts.toFixed(2)} / ${item.points.toFixed(1)}đ`;
+        if (badgeEl) badgeEl.textContent = `${itemPts.toFixed(2)} / ${item.points.toFixed(1)}đ`;
         if (essayEl) essayEl.textContent = `${eScore.toFixed(2)} / ${(currentExam.essayMaxPts || 3).toFixed(1)}`;
         if (totalEl && examMcqGrade) totalEl.textContent = `${(examMcqGrade.score + eScore).toFixed(2)} / ${(7 + (currentExam.essayMaxPts || 3)).toFixed(1).replace(/\.0$/, "")}`;
         syncSavedExamScore();
@@ -833,6 +922,8 @@
     }
     examAnswers = {};
     examEssayNotes = {};
+    examEssayInputs = {};
+    examManualRubric = {};
     examRubricChecks = {};
     examSubmitted = false;
     examSavedId = null;
@@ -857,7 +948,7 @@
 
   function syncSavedExamScore() {
     if (!currentExam || !examMcqGrade || !examSavedId) return;
-    const eScore = exam.scoreEssays(currentExam, examRubricChecks);
+    const eScore = computeEffectiveSetScore(currentExam.essays, examEssayInputs, examRubricChecks, examManualRubric);
     store.updateExamScore(examSavedId, eScore, Number((examMcqGrade.score + eScore).toFixed(2)));
   }
 
@@ -866,6 +957,8 @@
     stopTimer();
     examSubmitted = true;
     examMcqGrade = exam.gradeMcqs(currentExam, examAnswers);
+    const eScore = computeEffectiveSetScore(currentExam.essays, examEssayInputs, examRubricChecks, examManualRubric);
+    const totalScore = Number((examMcqGrade.score + eScore).toFixed(2));
 
     examMcqGrade.details.forEach((d) => {
       store.recordMcqAttempt(d.qId, d.isCorrect, d.selected);
@@ -878,8 +971,8 @@
       includeCalc: currentExam.includeCalc,
       essayStructure: currentExam.essayStructure,
       mcqScore: examMcqGrade.score,
-      essayScore: 0,
-      totalScore: examMcqGrade.score,
+      essayScore: eScore,
+      totalScore: totalScore,
       correctCount: examMcqGrade.correctCount,
       totalMcq: examMcqGrade.total,
       durationUsedSec: examElapsedSec
@@ -889,8 +982,8 @@
     renderExamView();
     window.scrollTo({ top: 0, behavior: "smooth" });
     showToast(autoByTimer
-      ? "Hết giờ! Đã tự động nộp bài."
-      : `Đã chấm trắc nghiệm: ${examMcqGrade.score.toFixed(2)}/7.0đ (${examMcqGrade.correctCount} đủ, ${examMcqGrade.partialCount} một phần, ${examMcqGrade.wrongCount} chọn nhầm).`);
+      ? `Hết giờ! Đã chấm: TN ${examMcqGrade.score.toFixed(2)}/7.0 · TL ${eScore.toFixed(2)}/${(currentExam.essayMaxPts || 3).toFixed(1)}`
+      : `Đã chấm: TN ${examMcqGrade.score.toFixed(2)}/7.0 · TL ${eScore.toFixed(2)}/${(currentExam.essayMaxPts || 3).toFixed(1)} · Tổng ${totalScore.toFixed(2)}/10.`);
   }
 
   // ===================== VIEW 1B: ESSAY-ONLY PRACTICE =====================
@@ -1013,15 +1106,24 @@
       `;
     } else {
       const item = list[essayPractice.index];
-      const rec = progressMap[item.id] || { status: null, note: "", rubric: {}, score: 0 };
+      const rec = progressMap[item.id] || { status: null, note: "", inputs: {}, rubric: {}, score: 0 };
       const isRevealed = Boolean(essayPractice.revealed[item.id]);
+      const vals = rec.inputs || {};
       const checked = rec.rubric || {};
-      const earned = getEssayItemScore(item, checked);
+      const hasInputs = hasNumericInputs(item);
+      const gradedInputs = isRevealed && hasInputs ? exam.gradeEssayItemInputs(item, vals) : null;
+      const useManual = Boolean(essayPractice.manualRubric[item.id]);
+      const earned = isRevealed
+        ? computeEffectiveEssayScore(item, vals, checked, useManual)
+        : 0;
       const statusBadge = rec.status === "mastered"
         ? `<span class="tag tag-ch">Đã nắm</span>`
         : rec.status === "review"
           ? `<span class="tag tag-trap">Cần ôn lại</span>`
           : "";
+      const scoreTag = isRevealed
+        ? `<span class="tag ${earned >= item.points - 0.001 ? "tag-ch" : earned > 0 ? "tag-calc" : "tag-wrong"} mono" id="es-single-badge">${earned.toFixed(2)} / ${item.points.toFixed(1)}đ</span>`
+        : "";
 
       const jumpHtml = `
         <div class="essay-jump-strip" role="navigation" aria-label="Chọn nhanh bài tự luận">
@@ -1039,7 +1141,7 @@
       const rubricHtml = isRevealed ? `
         <div class="rubric-box">
           <div class="essay-rubric-head">
-            <strong style="font-size:0.9rem;">Tự chấm theo rubric từng ý</strong>
+            <strong style="font-size:0.9rem;">Đáp án &amp; rubric chi tiết ${useManual ? "(đang chấm theo rubric)" : hasInputs ? "(tự tick nếu muốn chỉnh tay)" : ""}</strong>
             <span class="mono" style="font-size:0.86rem; color:var(--mint-soft-text);" id="es-single-pts">${earned.toFixed(2)} / ${item.points.toFixed(1)}đ</span>
           </div>
           ${item.rubric.map((r, ri) => `
@@ -1064,16 +1166,18 @@
               <span class="tag tag-pts mono">${item.points.toFixed(1)} điểm</span>
               ${item.hasCalc ? `<span class="tag tag-calc">Tính toán</span>` : ""}
               ${statusBadge}
+              ${scoreTag}
             </div>
-            ${(isRevealed || rec.note || Object.keys(checked).length)
+            ${(isRevealed || rec.note || Object.keys(vals).length || Object.keys(checked).length)
               ? `<button type="button" class="btn btn-sm" id="es-retry">Làm lại bài này</button>`
               : ""}
           </div>
           <p class="q-prompt">${escapeHtml(item.prompt)}</p>
-          <textarea class="essay-textarea" id="es-single-note" placeholder="Viết công thức, thay số và kết quả nháp của bạn vào đây (tự lưu trên trình duyệt)...">${escapeHtml(rec.note || "")}</textarea>
+          ${renderEssayInputsHtml(item, vals, gradedInputs, isRevealed, "esinp")}
+          <textarea class="essay-textarea ${hasInputs ? "essay-textarea-compact" : ""}" id="es-single-note" placeholder="${hasInputs ? "Nháp công thức / biến đổi (không bắt buộc — điểm tự chấm theo ô số phía trên)..." : "Viết công thức, thay số và kết quả nháp của bạn vào đây (tự lưu trên trình duyệt)..."}">${escapeHtml(rec.note || "")}</textarea>
           <div class="essay-action-row">
-            <span style="font-size:0.84rem; color:var(--text-muted);" id="es-save-hint">${rec.note && rec.note.trim() ? "Đã lưu nháp trên trình duyệt" : "Mẹo: bấm ← / → để chuyển nhanh khi không gõ"}</span>
-            <button type="button" class="btn ${isRevealed ? "" : "btn-primary"}" id="es-toggle-reveal">${isRevealed ? "Ẩn đáp án & rubric" : "Xem đáp án & rubric"}</button>
+            <span style="font-size:0.84rem; color:var(--text-muted);" id="es-save-hint">${hasInputs ? "Nhập số (dùng dấu , hoặc .) rồi bấm Nộp để chấm tự động" : (rec.note && rec.note.trim() ? "Đã lưu nháp trên trình duyệt" : "Mẹo: bấm ← / → để chuyển nhanh khi không gõ")}</span>
+            <button type="button" class="btn ${isRevealed ? "" : "btn-primary"}" id="es-toggle-reveal">${isRevealed ? "Ẩn đáp án & sửa lại" : (hasInputs ? "Nộp & chấm điểm" : "Xem đáp án & rubric")}</button>
           </div>
           ${rubricHtml}
         </article>
@@ -1142,35 +1246,63 @@
       });
     });
 
+    body.querySelectorAll("[data-esinp-key]").forEach((inp) => {
+      inp.addEventListener("input", () => {
+        const curRec = (store.getState().essayProgress || {})[item.id] || { inputs: {} };
+        const nextInputs = Object.assign({}, curRec.inputs);
+        nextInputs[inp.dataset.esinpKey] = inp.value;
+        store.saveEssayProgress(item.id, { inputs: nextInputs });
+      });
+      inp.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter" && !essayPractice.revealed[item.id]) {
+          ev.preventDefault();
+          const btn = document.getElementById("es-toggle-reveal");
+          if (btn) btn.click();
+        }
+      });
+    });
+
     const noteEl = document.getElementById("es-single-note");
     if (noteEl) noteEl.addEventListener("input", () => {
       store.saveEssayProgress(item.id, { note: noteEl.value });
       const hint = document.getElementById("es-save-hint");
-      if (hint) hint.textContent = noteEl.value.trim() ? "Đã lưu nháp trên trình duyệt" : "Mẹo: bấm ← / → để chuyển nhanh khi không gõ";
+      if (hint && !hasNumericInputs(item)) hint.textContent = noteEl.value.trim() ? "Đã lưu nháp trên trình duyệt" : "Mẹo: bấm ← / → để chuyển nhanh khi không gõ";
     });
 
     const revealBtn = document.getElementById("es-toggle-reveal");
     if (revealBtn) revealBtn.addEventListener("click", () => {
-      essayPractice.revealed[item.id] = !essayPractice.revealed[item.id];
+      const nextRev = !essayPractice.revealed[item.id];
+      essayPractice.revealed[item.id] = nextRev;
+      if (nextRev && hasNumericInputs(item)) {
+        delete essayPractice.manualRubric[item.id];
+        const curRec = (store.getState().essayProgress || {})[item.id] || {};
+        const g = exam.gradeEssayItemInputs(item, curRec.inputs || {});
+        store.saveEssayProgress(item.id, { score: g.earnedPts });
+        showToast(`Kết quả: ${g.earnedPts.toFixed(2)}/${item.points.toFixed(1)}đ (${g.correctCount}/${g.totalInputs} ô đúng).`);
+      }
       renderEssaySingleBody();
     });
 
     const retryBtn = document.getElementById("es-retry");
     if (retryBtn) retryBtn.addEventListener("click", () => {
       delete essayPractice.revealed[item.id];
+      delete essayPractice.manualRubric[item.id];
       store.clearEssayProgress(item.id);
       renderEssaySingleBody();
     });
 
     body.querySelectorAll("[data-es-rubric]").forEach((cb) => {
       cb.addEventListener("change", () => {
+        essayPractice.manualRubric[item.id] = true;
         const curRec = (store.getState().essayProgress || {})[item.id] || { rubric: {} };
         const nextRubric = Object.assign({}, curRec.rubric);
         nextRubric[Number(cb.dataset.esRubric)] = cb.checked;
         const pts = getEssayItemScore(item, nextRubric);
         store.saveEssayProgress(item.id, { rubric: nextRubric, score: pts });
         const ptsEl = document.getElementById("es-single-pts");
+        const badgeEl = document.getElementById("es-single-badge");
         if (ptsEl) ptsEl.textContent = `${pts.toFixed(2)} / ${item.points.toFixed(1)}đ`;
+        if (badgeEl) badgeEl.textContent = `${pts.toFixed(2)} / ${item.points.toFixed(1)}đ`;
       });
     });
 
@@ -1217,6 +1349,8 @@
     }
     essayPractice.currentSet = set;
     essayPractice.setNotes = {};
+    essayPractice.setInputs = {};
+    essayPractice.setManualRubric = {};
     essayPractice.setRubric = {};
     essayPractice.setSubmitted = false;
     essayPractice.setSavedId = null;
@@ -1234,7 +1368,7 @@
     if (!set || essayPractice.setSubmitted) return;
     stopEssayTimer();
     essayPractice.setSubmitted = true;
-    const eScore = exam.scoreEssays(set, essayPractice.setRubric);
+    const eScore = computeEffectiveSetScore(set.essays, essayPractice.setInputs, essayPractice.setRubric, essayPractice.setManualRubric);
     essayPractice.setSavedId = set.id;
     store.saveExamResult({
       id: set.id,
@@ -1251,7 +1385,9 @@
     });
     renderEssaySetBody();
     window.scrollTo({ top: 0, behavior: "smooth" });
-    showToast(autoByTimer ? "Hết giờ! Đã mở đáp án & rubric tự chấm." : "Đã mở đáp án & rubric — tự tick từng ý để tính điểm.");
+    showToast(autoByTimer
+      ? `Hết giờ! Điểm tự luận: ${eScore.toFixed(2)} / ${set.essayMaxPts.toFixed(1)}đ.`
+      : `Đã chấm tự luận: ${eScore.toFixed(2)} / ${set.essayMaxPts.toFixed(1)}đ.`);
   }
 
   function renderEssaySetBody() {
@@ -1320,7 +1456,9 @@
       return;
     }
 
-    const totalEarned = essayPractice.setSubmitted ? exam.scoreEssays(set, essayPractice.setRubric) : 0;
+    const totalEarned = essayPractice.setSubmitted
+      ? computeEffectiveSetScore(set.essays, essayPractice.setInputs, essayPractice.setRubric, essayPractice.setManualRubric)
+      : 0;
     const timerDisplay = set.durationMin > 0
       ? exam.formatTime(essayPractice.setRemainingSec)
       : exam.formatTime(essayPractice.setElapsedSec);
@@ -1336,7 +1474,7 @@
             ? `<button type="button" class="btn btn-sm" id="eset-back">Cấu hình lại</button>
                <button type="button" class="btn btn-primary btn-sm" id="eset-new">Bốc đề khác</button>`
             : `<button type="button" class="btn btn-sm" id="eset-back">Quay lại</button>
-               <button type="button" class="btn btn-primary btn-sm" id="eset-submit">Nộp bài &amp; mở rubric</button>`}
+               <button type="button" class="btn btn-primary btn-sm" id="eset-submit">Nộp bài &amp; chấm điểm</button>`}
         </div>
       </div>
     `;
@@ -1344,7 +1482,7 @@
     const banner = essayPractice.setSubmitted ? `
       <div class="score-banner" role="region" aria-label="Điểm tự luận">
         <div class="score-cell is-total">
-          <span class="score-label">Tổng điểm tự luận (tự tick theo rubric bên dưới)</span>
+          <span class="score-label">Tổng điểm tự luận (tự chấm theo ô số · chỉnh bằng rubric bên dưới)</span>
           <span class="score-val" id="eset-score-live">${totalEarned.toFixed(2)} / ${set.essayMaxPts.toFixed(1)}</span>
         </div>
       </div>
@@ -1352,12 +1490,22 @@
 
     const cardsHtml = set.essays.map((item, idx) => {
       const note = essayPractice.setNotes[item.id] || "";
+      const inputsVal = essayPractice.setInputs[item.id] || {};
       const checked = essayPractice.setRubric[item.id] || {};
-      const itemPts = getEssayItemScore(item, checked);
+      const gradedInputs = essayPractice.setSubmitted && hasNumericInputs(item)
+        ? exam.gradeEssayItemInputs(item, inputsVal)
+        : null;
+      const useManual = Boolean(essayPractice.setManualRubric[item.id]);
+      const itemPts = essayPractice.setSubmitted
+        ? computeEffectiveEssayScore(item, inputsVal, checked, useManual)
+        : 0;
+      const scoreBadge = essayPractice.setSubmitted
+        ? `<span class="tag ${itemPts >= item.points - 0.001 ? "tag-ch" : itemPts > 0 ? "tag-calc" : "tag-wrong"} mono" id="eset-badge-${item.id}">${itemPts.toFixed(2)} / ${item.points.toFixed(1)}đ</span>`
+        : "";
       const rubricHtml = essayPractice.setSubmitted ? `
         <div class="rubric-box">
           <div class="essay-rubric-head">
-            <strong style="font-size:0.9rem;">Tự chấm theo rubric</strong>
+            <strong style="font-size:0.9rem;">Đáp án &amp; rubric chi tiết ${useManual ? "(đang chấm theo rubric)" : "(tự tick nếu muốn chỉnh tay)"}</strong>
             <span class="mono" style="font-size:0.86rem; color:var(--mint-soft-text);" id="eset-item-pts-${item.id}">${itemPts.toFixed(2)} / ${item.points.toFixed(1)}đ</span>
           </div>
           ${item.rubric.map((r, ri) => `
@@ -1379,9 +1527,11 @@
             <span class="tag tag-ch">${escapeHtml(chapterShort(item.chapter))}</span>
             <span class="tag tag-pts mono">${item.points.toFixed(1)} điểm</span>
             ${item.hasCalc ? `<span class="tag tag-calc">Tính toán</span>` : ""}
+            ${scoreBadge}
           </div>
           <p class="q-prompt">${escapeHtml(item.prompt)}</p>
-          <textarea class="essay-textarea" data-eset-note="${item.id}" placeholder="Trình bày nháp lời giải của bạn trước khi bấm nộp bài..." ${essayPractice.setSubmitted ? "readonly" : ""}>${escapeHtml(note)}</textarea>
+          ${renderEssayInputsHtml(item, inputsVal, gradedInputs, essayPractice.setSubmitted, "esetinp")}
+          <textarea class="essay-textarea ${hasNumericInputs(item) ? "essay-textarea-compact" : ""}" data-eset-note="${item.id}" placeholder="${hasNumericInputs(item) ? "Nháp công thức / biến đổi (không bắt buộc)..." : "Trình bày nháp lời giải của bạn trước khi bấm nộp bài..."}" ${essayPractice.setSubmitted ? "readonly" : ""}>${escapeHtml(note)}</textarea>
           ${rubricHtml}
         </article>
       `;
@@ -1389,11 +1539,18 @@
 
     body.innerHTML = topBar + banner + cardsHtml + (!essayPractice.setSubmitted ? `
       <div class="action-bar" style="margin-top:16px;">
-        <span style="font-size:0.88rem; color:var(--text-secondary);">Làm xong thì mở rubric để tự chấm từng ý chính.</span>
-        <button type="button" class="btn btn-primary" id="eset-submit-bottom">Nộp bài &amp; mở rubric</button>
+        <span style="font-size:0.88rem; color:var(--text-secondary);">Nhập số (dùng dấu , hoặc .) rồi bấm nộp để chấm tự động.</span>
+        <button type="button" class="btn btn-primary" id="eset-submit-bottom">Nộp bài &amp; chấm điểm</button>
       </div>
     ` : "");
 
+    body.querySelectorAll("[data-esetinp-key]").forEach((inp) => {
+      inp.addEventListener("input", () => {
+        const eid = inp.dataset.esetinpEid;
+        if (!essayPractice.setInputs[eid]) essayPractice.setInputs[eid] = {};
+        essayPractice.setInputs[eid][inp.dataset.esetinpKey] = inp.value;
+      });
+    });
     body.querySelectorAll("[data-eset-note]").forEach((ta) => {
       ta.addEventListener("input", () => {
         essayPractice.setNotes[ta.dataset.esetNote] = ta.value;
@@ -1403,13 +1560,16 @@
       cb.addEventListener("change", () => {
         const eid = cb.dataset.esetEid;
         const ri = Number(cb.dataset.esetRidx);
+        essayPractice.setManualRubric[eid] = true;
         if (!essayPractice.setRubric[eid]) essayPractice.setRubric[eid] = {};
         essayPractice.setRubric[eid][ri] = cb.checked;
         const item = set.essays.find((x) => x.id === eid);
         const itemPts = getEssayItemScore(item, essayPractice.setRubric[eid]);
         const itemEl = document.getElementById("eset-item-pts-" + eid);
+        const badgeEl = document.getElementById("eset-badge-" + eid);
         if (itemEl) itemEl.textContent = `${itemPts.toFixed(2)} / ${item.points.toFixed(1)}đ`;
-        const eScore = exam.scoreEssays(set, essayPractice.setRubric);
+        if (badgeEl) badgeEl.textContent = `${itemPts.toFixed(2)} / ${item.points.toFixed(1)}đ`;
+        const eScore = computeEffectiveSetScore(set.essays, essayPractice.setInputs, essayPractice.setRubric, essayPractice.setManualRubric);
         const scoreEl = document.getElementById("eset-score-live");
         if (scoreEl) scoreEl.textContent = `${eScore.toFixed(2)} / ${set.essayMaxPts.toFixed(1)}`;
         if (essayPractice.setSavedId) {

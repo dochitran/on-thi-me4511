@@ -18,6 +18,10 @@
         "(b) Với cầu 1/4 cân bằng ban đầu (biến dạng nhỏ ΔR ≪ R):\n" +
         "• Công thức xấp xỉ tuyến tính: Vo ≈ (Vex / 4) · (ΔR / R) = (10 / 4) × (0,12 / 120) = 2,5 × 10⁻³ V = 2,5 mV.\n" +
         "• (Nếu dùng công thức chính xác: Vo = Vex · ΔR / (4R + 2ΔR) = 10 × 0,12 / (480 + 0,24) ≈ 2,499 mV — sai lệch phi tuyến rất nhỏ ≈ 0,05%.)",
+      inputs: [
+        {"key": "a", "label": "(a) ΔR", "unit": "Ω", "answer": 0.12, "tol": 0.002, "pts": 0.7},
+        {"key": "b", "label": "(b) Vo", "unit": "mV", "answer": 2.5, "tol": 0.02, "pts": 0.8}
+      ],
       rubric: [
         { text: "(a) Viết đúng công thức ΔR = R · G · ε", pts: 0.3 },
         { text: "(a) Tính đúng ΔR = 0,12 Ω (120 mΩ)", pts: 0.4 },
@@ -38,6 +42,10 @@
         "• Quy ước chia 2^N mức: 1 LSB = Vref / 2¹⁰ = 5 / 1024 ≈ 4,883 mV.\n" +
         "• Dịch chuyển nhỏ nhất phân biệt được: Δxmin = 1 LSB / S = 4,883 mV / (250 mV/mm) ≈ 0,0195 mm (= 19,53 μm).\n" +
         "(Lưu ý: nếu chia 2^N − 1 = 1023 thì 1 LSB ≈ 4,888 mV và Δxmin ≈ 0,0196 mm.)",
+      inputs: [
+        {"key": "a", "label": "(a) Vout", "unit": "V", "answer": 1.25, "tol": 0.02, "pts": 0.5},
+        {"key": "b", "label": "(b) Δxmin", "unit": "mm", "answer": 0.0195, "tol": 0.0005, "pts": 1.0}
+      ],
       rubric: [
         { text: "(a) Tính đúng Vout = 250 × 5 = 1,25 V (1250 mV)", pts: 0.5 },
         { text: "(b) Tính đúng độ phân giải ADC 10-bit: 1 LSB ≈ 4,88 mV (5/1024 hoặc 5/1023)", pts: 0.5 },
@@ -54,6 +62,10 @@
       modelAnswer:
         "(a) Áp dụng quan hệ tuyến tính RTD:\nR(T) = R₀ · [1 + α · (T − T₀)] = 100 × [1 + 0,00385 × (80 − 0)] = 100 × 1,308 = 130,8 Ω.\n" +
         "(b) Với dòng điện giới hạn I = 2 mA = 0,002 A:\nV = I · R(80°C) = 0,002 × 130,8 = 0,2616 V = 261,6 mV.",
+      inputs: [
+        {"key": "a", "label": "(a) R(80°C)", "unit": "Ω", "answer": 130.8, "tol": 0.2, "pts": 0.8},
+        {"key": "b", "label": "(b) V", "unit": "V", "answer": 0.2616, "tol": 0.002, "pts": 0.7}
+      ],
       rubric: [
         { text: "(a) Viết đúng công thức R(T) = R₀[1 + α(T − T₀)]", pts: 0.35 },
         { text: "(a) Tính đúng R(80°C) = 130,8 Ω", pts: 0.45 },
@@ -74,6 +86,11 @@
         "(c) Đổi tốc độ quay: n = 500 vòng/phút = 500 / 60 = 8,333 vòng/giây.\n" +
         "Tần số của MỖI chuỗi xung đầu ra (trước giải mã 4X): f = n × PPR = (500 / 60) × 200 ≈ 1666,67 Hz (≈ 1,67 kHz).\n" +
         "(Bẫy: không nhân 4 vì đề hỏi tần số mỗi kênh đầu ra, không phải tần số đếm sau mạch giải mã 4X!)",
+      inputs: [
+        {"key": "a", "label": "(a) Độ phân giải 1X", "unit": "°", "answer": 1.8, "tol": 0.02, "pts": 0.4},
+        {"key": "b", "label": "(b) Độ phân giải 4X", "unit": "°", "answer": 0.45, "tol": 0.01, "pts": 0.5},
+        {"key": "c", "label": "(c) Tần số mỗi kênh", "unit": "Hz", "answer": 1666.67, "tol": 5, "pts": 0.6}
+      ],
       rubric: [
         { text: "(a) Tính đúng độ phân giải 1X = 1,8°", pts: 0.4 },
         { text: "(b) Tính đúng độ phân giải quadrature 4X = 0,45°", pts: 0.5 },
@@ -92,6 +109,12 @@
         "Tại tải 40 kg (tuyến tính): V40 = 10 mV × (40 / 100) = 4 mV.\n" +
         "(b) Hệ số khuếch đại IA để 10 mV khớp 5 V:\nG = 5 V / 10 mV = 5000 mV / 10 mV = 500.\n" +
         "Độ nhạy sau khuếch đại: 5 V / 100 kg = 50 mV/kg.",
+      inputs: [
+        {"key": "a1", "label": "(a) Vout tại 100 kg", "unit": "mV", "answer": 10, "tol": 0.1, "pts": 0.3},
+        {"key": "a2", "label": "(a) Vout tại 40 kg", "unit": "mV", "answer": 4, "tol": 0.1, "pts": 0.3},
+        {"key": "b1", "label": "(b) Hệ số khuếch đại G", "unit": "", "answer": 500, "tol": 1, "pts": 0.55},
+        {"key": "b2", "label": "(b) Độ nhạy sau KĐ", "unit": "mV/kg", "answer": 50, "tol": 0.5, "pts": 0.35}
+      ],
       rubric: [
         { text: "(a) Tính đúng V100 = 10 mV và V40 = 4 mV", pts: 0.6 },
         { text: "(b) Tính đúng hệ số khuếch đại G = 500", pts: 0.55 },
@@ -110,6 +133,11 @@
         "(b) Khi cân bằng (R₁=R₂=R₃=R₄=100 Ω), điện trở tương đương của cả cầu là Req = (2R // 2R) = R = 100 Ω.\n" +
         "• Tổng công suất cả cầu: Ptotal = Vin² / R = 10² / 100 = 1,0 W.\n" +
         "• Công suất trên mỗi strain gauge (điện áp mỗi nhánh = Vin/2 = 5 V): P1 = (Vin/2)² / R = 25 / 100 = 0,25 W (250 mW).",
+      inputs: [
+        {"key": "a", "label": "(a) Vo", "unit": "mV", "answer": 49.5, "tol": 0.3, "pts": 0.7},
+        {"key": "b1", "label": "(b) Ptotal", "unit": "W", "answer": 1.0, "tol": 0.02, "pts": 0.45},
+        {"key": "b2", "label": "(b) P mỗi gauge", "unit": "W", "answer": 0.25, "tol": 0.01, "pts": 0.35}
+      ],
       rubric: [
         { text: "(a) Thay số đúng và tính ra Vo ≈ +49,5 mV (+0,0495 V)", pts: 0.7 },
         { text: "(b) Tính đúng tổng công suất Ptotal = 1,0 W", pts: 0.45 },
@@ -126,6 +154,12 @@
       modelAnswer:
         "(a) Với mạch vi sai cân bằng (R₁ = R₃, R₂ = R₄):\nAd = R₂ / R₁ = 100 / 10 = 10.\nVout = Ad · (V₂ − V₁) = 10 × (2,55 − 2,50) = 0,5 V (= 500 mV).\n" +
         "(b) Chỉ số CMRR:\n• Tỷ số tuyến tính: CMRR = Ad / Ac = 10 / 0,01 = 1000.\n• Theo dB: CMRR(dB) = 20 · log₁₀(1000) = 60 dB.",
+      inputs: [
+        {"key": "a1", "label": "(a) Ad", "unit": "", "answer": 10, "tol": 0.05, "pts": 0.35},
+        {"key": "a2", "label": "(a) Vout", "unit": "V", "answer": 0.5, "tol": 0.01, "pts": 0.4},
+        {"key": "b1", "label": "(b) CMRR tuyến tính", "unit": "", "answer": 1000, "tol": 5, "pts": 0.35},
+        {"key": "b2", "label": "(b) CMRR (dB)", "unit": "dB", "answer": 60, "tol": 0.2, "pts": 0.4}
+      ],
       rubric: [
         { text: "(a) Xác định đúng độ lợi vi sai Ad = 10", pts: 0.35 },
         { text: "(a) Tính đúng Vout = 0,5 V (500 mV)", pts: 0.4 },
@@ -145,6 +179,10 @@
         "Số mũ: β(1/T − 1/T₀) = 3500 × (1/323,15 − 1/298,15) ≈ 3500 × (−2,595 × 10⁻⁴) ≈ −0,9083.\n" +
         "R(50°C) = 10 000 × e^(−0,9083) ≈ 4032 Ω ≈ 4,03 kΩ.\n" +
         "(b) Độ tăng nhiệt độ tự nóng: ΔT = P × 1,0°C/mW = 2,5 × 1,0 = 2,5°C.",
+      inputs: [
+        {"key": "a", "label": "(a) R(50°C)", "unit": "kΩ", "answer": 4.03, "tol": 0.05, "pts": 1.05},
+        {"key": "b", "label": "(b) ΔT tự nóng", "unit": "°C", "answer": 2.5, "tol": 0.05, "pts": 0.45}
+      ],
       rubric: [
         { text: "(a) Đổi đúng sang Kelvin (298,15 K và 323,15 K)", pts: 0.35 },
         { text: "(a) Áp dụng đúng công thức hàm mũ và tính ra R(50°C) ≈ 4,03 kΩ", pts: 0.7 },
@@ -163,6 +201,12 @@
         "Nếu quên bù đầu lạnh (coi Tlạnh = 0°C): T_hiển_thị = 7175 / 41 = 175°C (thấp hơn thực tế 25°C).\n" +
         "(b) Bước lượng tử ADC 10-bit: 1 LSB = 5 / 1024 ≈ 4,883 mV → 7,175 mV chỉ ứng với 7,175 / 4,883 ≈ 1,47 (tức 1–2 mức số!).\n" +
         "Điện áp tại 250°C (so với 0°C): V250 = 41 μV/°C × 250°C = 10,25 mV → độ lợi cần thiết G = 5000 / 10,25 ≈ 488 lần.",
+      inputs: [
+        {"key": "a1", "label": "(a) V đo được", "unit": "mV", "answer": 7.175, "tol": 0.03, "pts": 0.4},
+        {"key": "a2", "label": "(a) T hiển thị sai", "unit": "°C", "answer": 175, "tol": 1, "pts": 0.35},
+        {"key": "b1", "label": "(b) 1 LSB (ADC 10-bit)", "unit": "mV", "answer": 4.88, "tol": 0.05, "pts": 0.35},
+        {"key": "b2", "label": "(b) Độ lợi G", "unit": "lần", "answer": 488, "tol": 2, "pts": 0.4}
+      ],
       rubric: [
         { text: "(a) Tính đúng V = 7,175 mV", pts: 0.4 },
         { text: "(a) Suy ra đúng nhiệt độ hiển thị sai 175°C khi quên bù đầu lạnh", pts: 0.35 },
@@ -182,6 +226,11 @@
         "(b) Hai nửa biến trở là 5 kΩ và 5 kΩ. Nửa dưới mắc song song Rm = 10 kΩ:\nR// = (5 × 10) / (5 + 10) = 10/3 ≈ 3,333 kΩ.\n" +
         "Điện áp đo được: Vm = 10 × [3,333 / (5 + 3,333)] = 10 × (2/5) = 4,0 V.\n" +
         "Sai số hiệu ứng tải: ΔV = Vm − Videal = 4,0 − 5,0 = −1,0 V (lệch −20% so với lý tưởng).",
+      inputs: [
+        {"key": "a", "label": "(a) V lý tưởng", "unit": "V", "answer": 5.0, "tol": 0.05, "pts": 0.4},
+        {"key": "b1", "label": "(b) V đo được (có tải)", "unit": "V", "answer": 4.0, "tol": 0.05, "pts": 0.7},
+        {"key": "b2", "label": "(b) Sai số ΔV", "unit": "V", "answer": -1.0, "tol": 0.05, "pts": 0.4}
+      ],
       rubric: [
         { text: "(a) Tính đúng Videal = 5,0 V", pts: 0.4 },
         { text: "(b) Tính đúng điện trở tương đương nhánh dưới R// = 3,33 kΩ (10/3 kΩ)", pts: 0.45 },
@@ -199,6 +248,11 @@
         "(a) Theo định lý Nyquist: fs ≥ 2 · fmax = 2 × 10 = 20 kHz.\nChu kỳ lấy mẫu tối đa: Ts = 1 / fs = 1 / 20 000 = 50 μs.\n" +
         "(b) Dải toàn thang đo ΔV = 5 − (−5) = 10 V.\n1 LSB = 10 / 2¹² = 10 / 4096 ≈ 2,44 mV.\n" +
         "Cần mạch S/H để giữ ổn định điện áp trên tụ trong suốt quá trình ADC chuyển đổi; nếu không dùng S/H, thời gian mở cửa tối đa ΔTa = 2 / (2¹² · 2π · 10⁴) ≈ 7,8 ns (rất bé so với Ts = 50 μs).",
+      inputs: [
+        {"key": "a1", "label": "(a) fs tối thiểu", "unit": "kHz", "answer": 20, "tol": 0.1, "pts": 0.3},
+        {"key": "a2", "label": "(a) Ts tối đa", "unit": "μs", "answer": 50, "tol": 0.2, "pts": 0.3},
+        {"key": "b", "label": "(b) 1 LSB", "unit": "mV", "answer": 2.44, "tol": 0.03, "pts": 0.9}
+      ],
       rubric: [
         { text: "(a) Tính đúng fs ≥ 20 kHz và Ts ≤ 50 μs", pts: 0.55 },
         { text: "(b) Xác định đúng span = 10 V và tính 1 LSB ≈ 2,44 mV", pts: 0.55 },
@@ -215,6 +269,11 @@
       modelAnswer:
         "(a) Yêu cầu: 360° / 2ⁿ < 0,1° ⇒ 2ⁿ > 3600.\nTa có 2¹¹ = 2048 < 3600 (độ phân giải ≈ 0,176° — chưa đạt); 2¹² = 4096 > 3600.\nVậy cần tối thiểu n = 12 bit (12 rãnh đồng tâm). Độ phân giải thực tế: 360° / 4096 ≈ 0,0879°.\n" +
         "(b) Chuyển 1011₂ sang mã Gray:\n• Bit MSB giữ nguyên: G₃ = B₃ = 1.\n• G₂ = B₃ ⊕ B₂ = 1 ⊕ 0 = 1.\n• G₁ = B₂ ⊕ B₁ = 0 ⊕ 1 = 1.\n• G₀ = B₁ ⊕ B₀ = 1 ⊕ 1 = 0.\nKết quả: 1110 (Gray).",
+      inputs: [
+        {"key": "a1", "label": "(a) Số bit tối thiểu", "unit": "bit", "answer": 12, "tol": 0, "pts": 0.6},
+        {"key": "a2", "label": "(a) Độ phân giải thực", "unit": "°", "answer": 0.0879, "tol": 0.001, "pts": 0.3},
+        {"key": "b", "label": "(b) Mã Gray của 1011₂", "unit": "Gray", "textAnswer": "1110", "pts": 0.6}
+      ],
       rubric: [
         { text: "(a) Thiết lập bất đẳng thức 360°/2ⁿ < 0,1° và suy ra n = 12 bit", pts: 0.6 },
         { text: "(a) Tính đúng độ phân giải thực tế ≈ 0,0879°", pts: 0.3 },
@@ -232,6 +291,10 @@
         "Vì đặc tuyến tuyến tính 0–5 m ↔ 0–10 V ↔ 0–27648:\n" +
         "(a) Khi h = 3 m (ứng với V = 6 V): N = 27648 × (3 / 5) = 16588,8 ≈ 16589.\n" +
         "(b) Khi N = 10000: h = 5 × (10000 / 27648) ≈ 1,808 m (≈ 1,81 m).",
+      inputs: [
+        {"key": "a", "label": "(a) Giá trị số PLC N", "unit": "", "answer": 16589, "tol": 2, "pts": 0.75},
+        {"key": "b", "label": "(b) Mực chất lỏng h", "unit": "m", "answer": 1.81, "tol": 0.02, "pts": 0.75}
+      ],
       rubric: [
         { text: "(a) Lập đúng tỷ lệ tuyến tính N = 27648 × (h / 5)", pts: 0.35 },
         { text: "(a) Tính đúng N = 16588,8 (≈ 16589)", pts: 0.4 },
@@ -253,6 +316,10 @@
         "Biến thiên điện trở tương đối: ΔR / R = G · ε = 2 × 46,714 × 10⁻⁶ ≈ 93,429 × 10⁻⁶.\n" +
         "Vì nhánh 4 là gauge phụ (dummy) chỉ bù nhiệt/ảnh hưởng ngoại lai, không chịu tải cơ học nên về tín hiệu cơ học đây là cầu 1/4 (1 nhánh tích cực):\n" +
         "V_out ≈ (V_in / 4) · (ΔR / R) = (5 / 4) × 93,429 × 10⁻⁶ ≈ 1,168 × 10⁻⁴ V ≈ 0,1168 mV (≈ 116,8 µV).",
+      inputs: [
+        {"key": "a", "label": "(a) V_DC,max", "unit": "V", "answer": 7.2, "tol": 0.05, "pts": 0.5},
+        {"key": "b", "label": "(b) V_out", "unit": "mV", "answer": 0.1168, "tol": 0.003, "pts": 1.0}
+      ],
       rubric: [
         { text: "(a) Xác định đúng nhánh 1 & 4 nối tiếp (240 Ω) và tính V_DC,max = 7,2 V", pts: 0.5 },
         { text: "(b) Đổi đúng σ = 100 kg/cm² ≈ 9,81 MPa và tính ε = σ / E ≈ 46,71 × 10⁻⁶", pts: 0.4 },
@@ -271,6 +338,10 @@
         "Ngõ vào dòng chuẩn 4–20 mA của PLC S7-1200 ánh xạ tuyến tính 4 mA → 0 và 20 mA → 27648 (ứng trực tiếp với dải đo 0–10 bar).\n" +
         "(a) Tại P = 6 bar:\n• Dòng đầu ra cảm biến: I = 4 + (6 / 10) × (20 − 4) = 13,6 mA.\n• Giá trị số đọc được: N = ((13,6 − 4) / (20 − 4)) × 27648 = (6 / 10) × 27648 = 16588,8 ≈ 16589.\n" +
         "(b) Tại N = 10000:\n• Áp suất đo được: P = (10000 / 27648) × 10 ≈ 3,617 bar (tương ứng dòng I = 4 + (10000 / 27648) × 16 ≈ 9,79 mA).",
+      inputs: [
+        {"key": "a", "label": "(a) Giá trị số PLC N", "unit": "", "answer": 16589, "tol": 2, "pts": 0.8},
+        {"key": "b", "label": "(b) Áp suất đo P", "unit": "bar", "answer": 3.62, "tol": 0.02, "pts": 0.7}
+      ],
       rubric: [
         { text: "(a) Trừ đúng offset 4 mA (hoặc dùng tỷ lệ tuyến tính 6/10 × 27648)", pts: 0.4 },
         { text: "(a) Tính đúng giá trị số N ≈ 16589 (16588,8)", pts: 0.4 },
@@ -291,6 +362,12 @@
         "(a) ΔR = R · G · ε = 120 × 2,0 × 500 × 10⁻⁶ = 0,12 Ω.\n" +
         "(b) Cầu 1/4: Vo ≈ (Vex/4)(ΔR/R) = (10/4) × 0,001 = 2,5 mV.\n" +
         "(c) Cầu đầy đủ: Vo = Vex · (ΔR/R) = 10 × 0,001 = 10 mV — độ nhạy gấp 4 lần cầu 1/4 và tuyến tính hoàn toàn, tự bù nhiệt.",
+      inputs: [
+        {"key": "a", "label": "(a) ΔR", "unit": "Ω", "answer": 0.12, "tol": 0.002, "pts": 0.6},
+        {"key": "b", "label": "(b) Vo cầu 1/4", "unit": "mV", "answer": 2.5, "tol": 0.02, "pts": 0.7},
+        {"key": "c1", "label": "(c) Vo cầu đầy đủ", "unit": "mV", "answer": 10, "tol": 0.05, "pts": 0.45},
+        {"key": "c2", "label": "(c) Tăng gấp mấy lần", "unit": "lần", "answer": 4, "tol": 0, "pts": 0.25}
+      ],
       rubric: [
         { text: "(a) Tính đúng ΔR = 0,12 Ω", pts: 0.6 },
         { text: "(b) Tính đúng cầu 1/4: Vo = 2,5 mV", pts: 0.7 },
@@ -308,6 +385,11 @@
         "(a) Theo định lý Nyquist: fs ≥ 2 · fmax = 2 × 250 = 500 Hz.\n" +
         "(b) Số mức = 2⁸ = 256. Độ phân giải: 1 LSB = 10 / 256 ≈ 39,06 mV (hoặc 10/255 ≈ 39,22 mV nếu dùng 2^N − 1).\n" +
         "Sai số lượng tử hóa cực đại: 1 LSB (cắt bỏ) hoặc ±0,5 LSB (làm tròn gần nhất).",
+      inputs: [
+        {"key": "a", "label": "(a) fs tối thiểu", "unit": "Hz", "answer": 500, "tol": 1, "pts": 0.6},
+        {"key": "b1", "label": "(b) Số mức lượng tử", "unit": "mức", "answer": 256, "tol": 0, "pts": 0.4},
+        {"key": "b2", "label": "(b) 1 LSB", "unit": "mV", "answer": 39.06, "tol": 0.25, "pts": 1.0}
+      ],
       rubric: [
         { text: "(a) Áp dụng đúng Nyquist: fs ≥ 500 Hz", pts: 0.6 },
         { text: "(b) Tính đúng số mức 2⁸ = 256", pts: 0.4 },
@@ -324,6 +406,9 @@
       prompt: "Một cảm biến Pt100 (R₀ = 100 Ω, độ nhạy 0,385 Ω/°C) được đấu 2 dây bằng hai dây đồng có tổng điện trở Rdây = 1,54 Ω (không bù dây). Tính sai số nhiệt độ đọc được.",
       modelAnswer:
         "Sai số điện trở dây cộng nối tiếp vào Pt100 nên nhiệt độ hiển thị bị đọc cao hơn thực tế:\nΔT_sai = Rdây / S = 1,54 / 0,385 = +4°C.",
+      inputs: [
+        {"key": "a", "label": "Sai số nhiệt độ ΔT", "unit": "°C", "answer": 4, "tol": 0.05, "pts": 1.0}
+      ],
       rubric: [
         { text: "Áp dụng đúng ΔT = Rdây / S và chỉ ra dấu dương (đọc cao hơn thực tế)", pts: 0.5 },
         { text: "Tính đúng ΔT = +4°C", pts: 0.5 }
@@ -338,6 +423,9 @@
       prompt: "Một cảm biến siêu âm đo khoảng cách trong không khí (v = 340 m/s) ghi nhận thời gian từ lúc phát xung đến khi nhận xung phản xạ là t = 10 ms. Tính khoảng cách từ cảm biến đến vật cản.",
       modelAnswer:
         "Sóng đi từ cảm biến đến vật rồi phản xạ quay về nên quãng đường gấp 2 lần khoảng cách:\nd = (v · t) / 2 = (340 × 0,01) / 2 = 1,7 m.",
+      inputs: [
+        {"key": "a", "label": "Khoảng cách d", "unit": "m", "answer": 1.7, "tol": 0.02, "pts": 1.0}
+      ],
       rubric: [
         { text: "Viết đúng công thức chia 2: d = v·t / 2", pts: 0.5 },
         { text: "Đổi đơn vị ms → s đúng và tính ra d = 1,7 m", pts: 0.5 }
@@ -352,6 +440,10 @@
       prompt: "Cho mạch khuếch đại đảo dùng Op-Amp lý tưởng với R₁ = 2 kΩ, R₂ = 20 kΩ và Vin = 0,5 V. Tính Vout và trở kháng vào Zin của mạch.",
       modelAnswer:
         "Vout = −(R₂ / R₁) · Vin = −(20 / 2) × 0,5 = −5 V.\nDo điểm nút đảo là đất ảo (V− = 0 V), trở kháng vào Zin = R₁ = 2 kΩ.",
+      inputs: [
+        {"key": "a", "label": "Vout", "unit": "V", "answer": -5, "tol": 0.05, "pts": 0.6},
+        {"key": "b", "label": "Zin", "unit": "kΩ", "answer": 2, "tol": 0.05, "pts": 0.4}
+      ],
       rubric: [
         { text: "Tính đúng Vout = −5 V (nhớ dấu trừ đảo pha)", pts: 0.6 },
         { text: "Xác định đúng Zin = R₁ = 2 kΩ", pts: 0.4 }

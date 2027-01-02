@@ -109,10 +109,13 @@
   }
 
   function saveEssayProgress(essayId, patch) {
-    const prev = state.essayProgress[essayId] || { status: null, note: "", rubric: {}, score: 0 };
+    const prev = state.essayProgress[essayId] || { status: null, note: "", inputs: {}, rubric: {}, score: 0 };
     const next = Object.assign({}, prev, patch || {}, { updatedAt: Date.now() });
     if (patch && patch.rubric) {
       next.rubric = Object.assign({}, patch.rubric);
+    }
+    if (patch && patch.inputs) {
+      next.inputs = Object.assign({}, patch.inputs);
     }
     state.essayProgress[essayId] = next;
     persist();

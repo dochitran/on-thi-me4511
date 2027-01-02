@@ -587,6 +587,76 @@
     };
   }
 
+  function parseNumericInput(raw) {
+    const cleaned = String(raw == null ? "" : raw)
+      .trim()
+      .replace(/[−–]/g, "-")
+      .replace(/\s+/g, "");
+    if (!cleaned) return null;
+    const m = cleaned.match(/^[+-]?\d+(?:[.,]\d+)?(?:e[+-]?\d+)?/i);
+    if (!m) return null;
+    const num = Number(m[0].replace(",", "."));
+    return Number.isFinite(num) ? num : null;
+  }
+
+  function formatExpectedInput(inp) {
+    if (inp.textAnswer != null) {
+      return inp.textAnswer + (inp.unit ? " " + inp.unit : "");
+    }
+    const numStr = String(inp.answer).replace(".", ",");
+    return numStr + (inp.unit ? " " + inp.unit : "");
+  }
+
+  function gradeEssayItemInputs(item, valuesMap) {
+    const inputs = Array.isArray(item && item.inputs) ? item.inputs : [];
+    if (inputs.length === 0) {
+      return { hasInputs: false, earnedPts: 0, maxPts: item ? item.points : 0, correctCount: 0, totalInputs: 0, details: [] };
+    }
+    const vals = valuesMap && typeof valuesMap === "object" ? valuesMap : {};
+    let earned = 0;
+    let correctCount = 0;
+    const details = inputs.map((inp) => {
+      const raw = String(vals[inp.key] == null ? "" : vals[inp.key]).trim();
+      const blank = raw.length === 0;
+      let ok = false;
+      if (!blank) {
+        if (inp.textAnswer != null) {
+          const normRaw = raw.replace(/[\s_₂]/g, "").toUpperCase();
+          const normExp = String(inp.textAnswer).replace(/[\s_₂]/g, "").toUpperCase();
+          ok = normRaw === normExp;
+        } else {
+          const parsed = parseNumericInput(raw);
+          const tol = typeof inp.tol === "number" ? inp.tol : Math.max(0.01, Math.abs(inp.answer) * 0.01);
+          if (parsed !== null) {
+            ok = Math.abs(parsed - inp.answer) <= tol + 1e-9;
+          }
+        }
+      }
+      if (ok) {
+        earned += inp.pts;
+        correctCount += 1;
+      }
+      return {
+        key: inp.key,
+        raw,
+        blank,
+        ok,
+        pts: inp.pts,
+        earned: ok ? inp.pts : 0,
+        expectedDisplay: formatExpectedInput(inp)
+      };
+    });
+    const maxPts = item.points;
+    return {
+      hasInputs: true,
+      earnedPts: Number(Math.min(maxPts, earned).toFixed(2)),
+      maxPts,
+      correctCount,
+      totalInputs: inputs.length,
+      details
+    };
+  }
+
   function scoreEssays(exam, rubricChecks) {
     let total = 0;
     exam.essays.forEach((item) => {
@@ -631,6 +701,8 @@
     buildExam,
     buildEssayOnlyExam,
     gradeMcqs,
+    parseNumericInput,
+    gradeEssayItemInputs,
     scoreEssays,
     structureLabel,
     answerMixLabel,
