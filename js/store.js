@@ -9,6 +9,7 @@
       theme: "light",
       answered: {},      // { [qId]: { attempts, correct, lastCorrect, lastAnswer: number[], updatedAt } }
       flashcards: {},    // { [qId]: "mastered" | "review" }
+      essayProgress: {}, // { [essayId]: { status: "mastered" | "review" | null, note: string, rubric: { [idx]: boolean }, score: number, updatedAt: number } }
       wrongBook: {},     // { [qId]: true }
       examHistory: [],   // [{ id, createdAt, includeCalc, answerMix, essayStructure, mcqScore, essayScore, totalScore, durationUsedSec, correctCount, totalMcq }]
       seenExamMcqIds: [],   // MCQ IDs already drawn in current non-repeating exam cycle
@@ -46,6 +47,7 @@
       theme: incoming.theme === "dark" ? "dark" : "light",
       answered: incoming.answered && typeof incoming.answered === "object" ? incoming.answered : {},
       flashcards: incoming.flashcards && typeof incoming.flashcards === "object" ? incoming.flashcards : {},
+      essayProgress: incoming.essayProgress && typeof incoming.essayProgress === "object" ? incoming.essayProgress : {},
       wrongBook: incoming.wrongBook && typeof incoming.wrongBook === "object" ? incoming.wrongBook : {},
       examHistory: Array.isArray(incoming.examHistory) ? incoming.examHistory.slice(0, MAX_HISTORY) : [],
       seenExamMcqIds: Array.isArray(incoming.seenExamMcqIds) ? Array.from(new Set(incoming.seenExamMcqIds)) : [],
@@ -103,6 +105,22 @@
     } else {
       delete state.flashcards[qId];
     }
+    persist();
+  }
+
+  function saveEssayProgress(essayId, patch) {
+    const prev = state.essayProgress[essayId] || { status: null, note: "", rubric: {}, score: 0 };
+    const next = Object.assign({}, prev, patch || {}, { updatedAt: Date.now() });
+    if (patch && patch.rubric) {
+      next.rubric = Object.assign({}, patch.rubric);
+    }
+    state.essayProgress[essayId] = next;
+    persist();
+    return next;
+  }
+
+  function clearEssayProgress(essayId) {
+    delete state.essayProgress[essayId];
     persist();
   }
 
@@ -186,6 +204,8 @@
     recordMcqAttempt,
     removeWrong,
     setFlashcardStatus,
+    saveEssayProgress,
+    clearEssayProgress,
     saveExamResult,
     updateExamScore,
     saveExamConfig,

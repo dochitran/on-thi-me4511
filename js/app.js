@@ -15,6 +15,28 @@
   let examRemainingSec = 0;
   let examMcqGrade = null;
 
+  let essayPractice = {
+    mode: "single",        // "single" | "set"
+    chapter: "all",
+    calcMode: "only",      // "only" | "all" | "none"
+    status: "all",         // "all" | "unseen" | "review" | "mastered"
+    query: "",
+    orderIds: null,
+    index: 0,
+    revealed: {},          // { [essayId]: boolean }
+    // Set mode (2 essays = 3.0đ)
+    setStructure: "2calc_15",
+    setDurationMin: 0,
+    currentSet: null,
+    setNotes: {},
+    setRubric: {},
+    setSubmitted: false,
+    setSavedId: null,
+    setElapsedSec: 0,
+    setRemainingSec: 0
+  };
+  let essayTimerId = null;
+
   let reviewState = {
     chapter: "all",
     calcMode: "all",      // "none" | "all" | "only"
@@ -217,7 +239,45 @@
     }, 1000);
   }
 
+  function stopEssayTimer() {
+    if (essayTimerId) {
+      clearInterval(essayTimerId);
+      essayTimerId = null;
+    }
+  }
+
+  function startEssayTimerIfNeeded() {
+    stopEssayTimer();
+    const set = essayPractice.currentSet;
+    if (!set || essayPractice.setSubmitted) return;
+    essayPractice.setElapsedSec = 0;
+    essayPractice.setRemainingSec = set.durationMin > 0 ? set.durationMin * 60 : 0;
+
+    essayTimerId = setInterval(() => {
+      const cur = essayPractice.currentSet;
+      if (!cur || essayPractice.setSubmitted || activeView !== "essay") {
+        stopEssayTimer();
+        return;
+      }
+      essayPractice.setElapsedSec += 1;
+      const pill = document.getElementById("essay-timer-pill");
+      if (cur.durationMin > 0) {
+        essayPractice.setRemainingSec -= 1;
+        if (pill) {
+          pill.textContent = exam.formatTime(essayPractice.setRemainingSec);
+          pill.classList.toggle("is-urgent", essayPractice.setRemainingSec <= 180);
+        }
+        if (essayPractice.setRemainingSec <= 0) {
+          submitEssaySet(true);
+        }
+      } else if (pill) {
+        pill.textContent = exam.formatTime(essayPractice.setElapsedSec);
+      }
+    }, 1000);
+  }
+
   function switchView(viewName) {
+    if (activeView === "essay" && viewName !== "essay") stopEssayTimer();
     activeView = viewName;
     document.querySelectorAll(".nav-btn").forEach((btn) => {
       const isMatch = btn.dataset.view === viewName;
@@ -234,6 +294,7 @@
   function renderActiveView() {
     updateSidebarStats();
     if (activeView === "exam") renderExamView();
+    else if (activeView === "essay") renderEssayView();
     else if (activeView === "review") renderReviewView();
     else if (activeView === "notes") renderNotesView();
     else if (activeView === "progress") renderProgressView();
@@ -429,6 +490,7 @@
               Độ chính xác hiện tại: <strong class="mono" style="color:var(--text);">${stats.accuracyPct}%</strong> · Câu hay sai: <strong class="mono" style="color:var(--text);">${stats.wrongCount}</strong>
             </div>
             <div style="display:flex; flex-wrap:wrap; gap:10px;">
+              <button type="button" class="btn" id="btn-go-essay-only">Chỉ làm tự luận</button>
               <button type="button" class="btn" id="btn-go-quick-review">Ôn nhanh trước</button>
               <button type="button" class="btn btn-primary" id="btn-start-exam">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
@@ -554,6 +616,7 @@
         });
       });
 
+      document.getElementById("btn-go-essay-only").addEventListener("click", () => switchView("essay"));
       document.getElementById("btn-go-quick-review").addEventListener("click", () => switchView("review"));
       document.getElementById("btn-start-exam").addEventListener("click", startNewExam);
       return;
@@ -828,6 +891,545 @@
     showToast(autoByTimer
       ? "Hết giờ! Đã tự động nộp bài."
       : `Đã chấm trắc nghiệm: ${examMcqGrade.score.toFixed(2)}/7.0đ (${examMcqGrade.correctCount} đủ, ${examMcqGrade.partialCount} một phần, ${examMcqGrade.wrongCount} chọn nhầm).`);
+  }
+
+  // ===================== VIEW 1B: ESSAY-ONLY PRACTICE =====================
+  function getFilteredEssayList() {
+    const progressMap = store.getState().essayProgress || {};
+    const qNorm = review.normalizeText(essayPractice.query).trim();
+    const filtered = essayQuestions.filter((item) => {
+      if (essayPractice.chapter !== "all" && item.chapter !== essayPractice.chapter) return false;
+      if (essayPractice.calcMode === "only" && !item.hasCalc) return false;
+      if (essayPractice.calcMode === "none" && item.hasCalc) return false;
+      const rec = progressMap[item.id];
+      const st = rec ? rec.status : null;
+      if (essayPractice.status === "mastered" && st !== "mastered") return false;
+      if (essayPractice.status === "review" && st !== "review") return false;
+      if (essayPractice.status === "unseen" && (st === "mastered" || st === "review" || (rec && rec.note && rec.note.trim()))) return false;
+      if (qNorm) {
+        const hay = review.normalizeText(item.prompt + " " + item.modelAnswer + " " + item.source);
+        if (!hay.includes(qNorm)) return false;
+      }
+      return true;
+    });
+    if (!essayPractice.orderIds) return filtered;
+    const byId = new Map(filtered.map((item) => [item.id, item]));
+    const ordered = [];
+    essayPractice.orderIds.forEach((id) => {
+      if (byId.has(id)) {
+        ordered.push(byId.get(id));
+        byId.delete(id);
+      }
+    });
+    byId.forEach((item) => ordered.push(item));
+    return ordered;
+  }
+
+  function renderEssayView() {
+    const root = document.getElementById("essay-root");
+    if (!root) return;
+    const progressMap = store.getState().essayProgress || {};
+    const calcTotal = essayQuestions.filter((e) => e.hasCalc).length;
+    const masteredTotal = essayQuestions.filter((e) => progressMap[e.id] && progressMap[e.id].status === "mastered").length;
+    const reviewTotal = essayQuestions.filter((e) => progressMap[e.id] && progressMap[e.id].status === "review").length;
+
+    root.innerHTML = `
+      <header class="page-head">
+        <div>
+          <h1 class="page-title">Luyện tự luận</h1>
+          <p class="page-lead">Tập trung giải ${calcTotal} bài tính toán và ${essayQuestions.length - calcTotal} bài lý thuyết, tự lưu nháp tại máy và tự chấm chi tiết theo rubric từng ý.</p>
+        </div>
+      </header>
+
+      <div class="essay-toolbar">
+        <div class="segmented" role="tablist" aria-label="Chế độ luyện tự luận">
+          <button type="button" class="seg-btn ${essayPractice.mode === "single" ? "is-active" : ""}" data-essay-mode="single" role="tab" aria-selected="${essayPractice.mode === "single"}">Luyện từng bài</button>
+          <button type="button" class="seg-btn ${essayPractice.mode === "set" ? "is-active" : ""}" data-essay-mode="set" role="tab" aria-selected="${essayPractice.mode === "set"}">Bốc đề 2 bài (3đ)</button>
+        </div>
+        <div class="essay-stats-inline">
+          <span>Đã nắm: <strong class="mono">${masteredTotal}/${essayQuestions.length}</strong></span>
+          <span>Cần ôn lại: <strong class="mono">${reviewTotal}</strong></span>
+        </div>
+      </div>
+
+      <div id="essay-body"></div>
+    `;
+
+    root.querySelectorAll("[data-essay-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextMode = btn.dataset.essayMode;
+        if (essayPractice.mode !== nextMode) {
+          stopEssayTimer();
+          essayPractice.mode = nextMode;
+          renderEssayView();
+        }
+      });
+    });
+
+    if (essayPractice.mode === "set") renderEssaySetBody();
+    else renderEssaySingleBody();
+  }
+
+  function renderEssaySingleBody() {
+    const body = document.getElementById("essay-body");
+    if (!body) return;
+    const progressMap = store.getState().essayProgress || {};
+    const list = getFilteredEssayList();
+    if (essayPractice.index >= list.length) essayPractice.index = 0;
+
+    const filterHtml = `
+      <div class="filter-bar">
+        <select class="filter-select" id="es-chapter" aria-label="Lọc tự luận theo chương">
+          <option value="all" ${essayPractice.chapter === "all" ? "selected" : ""}>Tất cả chương</option>
+          ${chapters.map((ch) => `<option value="${ch.id}" ${essayPractice.chapter === ch.id ? "selected" : ""}>${escapeHtml(ch.short)}: ${escapeHtml(ch.title)}</option>`).join("")}
+        </select>
+
+        <div class="segmented" role="group" aria-label="Lọc loại bài tự luận">
+          <button type="button" class="seg-btn ${essayPractice.calcMode === "only" ? "is-active" : ""}" data-es-calc="only">Chỉ tính toán</button>
+          <button type="button" class="seg-btn ${essayPractice.calcMode === "all" ? "is-active" : ""}" data-es-calc="all">Tất cả</button>
+          <button type="button" class="seg-btn ${essayPractice.calcMode === "none" ? "is-active" : ""}" data-es-calc="none">Lý thuyết</button>
+        </div>
+
+        <select class="filter-select" id="es-status" aria-label="Lọc trạng thái tự luận">
+          <option value="all" ${essayPractice.status === "all" ? "selected" : ""}>Tất cả trạng thái</option>
+          <option value="unseen" ${essayPractice.status === "unseen" ? "selected" : ""}>Chưa luyện</option>
+          <option value="review" ${essayPractice.status === "review" ? "selected" : ""}>Cần ôn lại</option>
+          <option value="mastered" ${essayPractice.status === "mastered" ? "selected" : ""}>Đã nắm</option>
+        </select>
+
+        <input type="search" class="search-input" id="es-query" placeholder="Tìm bài (Wheatstone, LVDT, Pt100)..." value="${escapeHtml(essayPractice.query)}">
+
+        <button type="button" class="btn btn-sm" id="es-shuffle">Trộn thứ tự</button>
+      </div>
+    `;
+
+    let contentHtml = "";
+    if (list.length === 0) {
+      contentHtml = `
+        <div class="empty-state">
+          <p style="margin:0 0 12px;">Không có bài tự luận nào khớp bộ lọc hiện tại.</p>
+          <button type="button" class="btn btn-sm" id="es-reset-filter">Xóa bộ lọc</button>
+        </div>
+      `;
+    } else {
+      const item = list[essayPractice.index];
+      const rec = progressMap[item.id] || { status: null, note: "", rubric: {}, score: 0 };
+      const isRevealed = Boolean(essayPractice.revealed[item.id]);
+      const checked = rec.rubric || {};
+      const earned = getEssayItemScore(item, checked);
+      const statusBadge = rec.status === "mastered"
+        ? `<span class="tag tag-ch">Đã nắm</span>`
+        : rec.status === "review"
+          ? `<span class="tag tag-trap">Cần ôn lại</span>`
+          : "";
+
+      const jumpHtml = `
+        <div class="essay-jump-strip" role="navigation" aria-label="Chọn nhanh bài tự luận">
+          ${list.map((e, i) => {
+            const r = progressMap[e.id];
+            const cls = ["essay-jump-btn"];
+            if (i === essayPractice.index) cls.push("is-current");
+            else if (r && r.status === "mastered") cls.push("is-mastered");
+            else if (r && r.status === "review") cls.push("is-review");
+            return `<button type="button" class="${cls.join(" ")}" data-es-jump="${i}" aria-label="Bài ${i + 1}">${i + 1}</button>`;
+          }).join("")}
+        </div>
+      `;
+
+      const rubricHtml = isRevealed ? `
+        <div class="rubric-box">
+          <div class="essay-rubric-head">
+            <strong style="font-size:0.9rem;">Tự chấm theo rubric từng ý</strong>
+            <span class="mono" style="font-size:0.86rem; color:var(--mint-soft-text);" id="es-single-pts">${earned.toFixed(2)} / ${item.points.toFixed(1)}đ</span>
+          </div>
+          ${item.rubric.map((r, ri) => `
+            <label class="rubric-item">
+              <input type="checkbox" data-es-rubric="${ri}" ${checked[ri] ? "checked" : ""}>
+              <span>${escapeHtml(r.text)}</span>
+              <span class="rubric-pts">+${r.pts.toFixed(2)}đ</span>
+            </label>
+          `).join("")}
+          <div class="model-answer"><strong>Đáp án gợi ý:</strong>\n${escapeHtml(item.modelAnswer)}</div>
+          <div style="margin-top:8px; font-size:0.8rem; color:var(--text-muted);">Nguồn: ${escapeHtml(item.source)}</div>
+        </div>
+      ` : "";
+
+      contentHtml = `
+        ${jumpHtml}
+        <article class="q-card">
+          <div class="q-head" style="justify-content:space-between;">
+            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+              <span class="q-num">Bài ${essayPractice.index + 1}/${list.length}</span>
+              <span class="tag tag-ch">${escapeHtml(chapterShort(item.chapter))}</span>
+              <span class="tag tag-pts mono">${item.points.toFixed(1)} điểm</span>
+              ${item.hasCalc ? `<span class="tag tag-calc">Tính toán</span>` : ""}
+              ${statusBadge}
+            </div>
+            ${(isRevealed || rec.note || Object.keys(checked).length)
+              ? `<button type="button" class="btn btn-sm" id="es-retry">Làm lại bài này</button>`
+              : ""}
+          </div>
+          <p class="q-prompt">${escapeHtml(item.prompt)}</p>
+          <textarea class="essay-textarea" id="es-single-note" placeholder="Viết công thức, thay số và kết quả nháp của bạn vào đây (tự lưu trên trình duyệt)...">${escapeHtml(rec.note || "")}</textarea>
+          <div class="essay-action-row">
+            <span style="font-size:0.84rem; color:var(--text-muted);" id="es-save-hint">${rec.note && rec.note.trim() ? "Đã lưu nháp trên trình duyệt" : "Mẹo: bấm ← / → để chuyển nhanh khi không gõ"}</span>
+            <button type="button" class="btn ${isRevealed ? "" : "btn-primary"}" id="es-toggle-reveal">${isRevealed ? "Ẩn đáp án & rubric" : "Xem đáp án & rubric"}</button>
+          </div>
+          ${rubricHtml}
+        </article>
+
+        <div class="fc-controls">
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm" id="es-prev" ${essayPractice.index === 0 ? "disabled" : ""}>← Bài trước</button>
+            <button type="button" class="btn btn-primary btn-sm" id="es-next" ${essayPractice.index >= list.length - 1 ? "disabled" : ""}>Bài tiếp →</button>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm" id="es-mark-review">Cần ôn lại</button>
+            <button type="button" class="btn btn-sm" id="es-mark-mastered">Đã nắm</button>
+          </div>
+        </div>
+      `;
+    }
+
+    body.innerHTML = filterHtml + contentHtml;
+
+    document.getElementById("es-chapter").addEventListener("change", (e) => {
+      essayPractice.chapter = e.target.value;
+      essayPractice.index = 0;
+      renderEssaySingleBody();
+    });
+    body.querySelectorAll("[data-es-calc]").forEach((b) => {
+      b.addEventListener("click", () => {
+        essayPractice.calcMode = b.dataset.esCalc;
+        essayPractice.index = 0;
+        renderEssaySingleBody();
+      });
+    });
+    document.getElementById("es-status").addEventListener("change", (e) => {
+      essayPractice.status = e.target.value;
+      essayPractice.index = 0;
+      renderEssaySingleBody();
+    });
+    document.getElementById("es-query").addEventListener("input", (e) => {
+      essayPractice.query = e.target.value;
+      essayPractice.index = 0;
+      renderEssaySingleBody();
+    });
+    document.getElementById("es-shuffle").addEventListener("click", () => {
+      essayPractice.orderIds = exam.shuffle(essayQuestions).map((e) => e.id);
+      essayPractice.index = 0;
+      showToast("Đã trộn ngẫu nhiên thứ tự bài tự luận.");
+      renderEssaySingleBody();
+    });
+
+    const resetFilter = document.getElementById("es-reset-filter");
+    if (resetFilter) resetFilter.addEventListener("click", () => {
+      essayPractice.chapter = "all";
+      essayPractice.calcMode = "all";
+      essayPractice.status = "all";
+      essayPractice.query = "";
+      essayPractice.index = 0;
+      renderEssaySingleBody();
+    });
+
+    if (!list.length) return;
+    const item = list[essayPractice.index];
+
+    body.querySelectorAll("[data-es-jump]").forEach((b) => {
+      b.addEventListener("click", () => {
+        essayPractice.index = Number(b.dataset.esJump);
+        renderEssaySingleBody();
+      });
+    });
+
+    const noteEl = document.getElementById("es-single-note");
+    if (noteEl) noteEl.addEventListener("input", () => {
+      store.saveEssayProgress(item.id, { note: noteEl.value });
+      const hint = document.getElementById("es-save-hint");
+      if (hint) hint.textContent = noteEl.value.trim() ? "Đã lưu nháp trên trình duyệt" : "Mẹo: bấm ← / → để chuyển nhanh khi không gõ";
+    });
+
+    const revealBtn = document.getElementById("es-toggle-reveal");
+    if (revealBtn) revealBtn.addEventListener("click", () => {
+      essayPractice.revealed[item.id] = !essayPractice.revealed[item.id];
+      renderEssaySingleBody();
+    });
+
+    const retryBtn = document.getElementById("es-retry");
+    if (retryBtn) retryBtn.addEventListener("click", () => {
+      delete essayPractice.revealed[item.id];
+      store.clearEssayProgress(item.id);
+      renderEssaySingleBody();
+    });
+
+    body.querySelectorAll("[data-es-rubric]").forEach((cb) => {
+      cb.addEventListener("change", () => {
+        const curRec = (store.getState().essayProgress || {})[item.id] || { rubric: {} };
+        const nextRubric = Object.assign({}, curRec.rubric);
+        nextRubric[Number(cb.dataset.esRubric)] = cb.checked;
+        const pts = getEssayItemScore(item, nextRubric);
+        store.saveEssayProgress(item.id, { rubric: nextRubric, score: pts });
+        const ptsEl = document.getElementById("es-single-pts");
+        if (ptsEl) ptsEl.textContent = `${pts.toFixed(2)} / ${item.points.toFixed(1)}đ`;
+      });
+    });
+
+    const prevBtn = document.getElementById("es-prev");
+    if (prevBtn) prevBtn.addEventListener("click", () => {
+      if (essayPractice.index > 0) {
+        essayPractice.index -= 1;
+        renderEssaySingleBody();
+      }
+    });
+    const nextBtn = document.getElementById("es-next");
+    if (nextBtn) nextBtn.addEventListener("click", () => {
+      if (essayPractice.index < list.length - 1) {
+        essayPractice.index += 1;
+        renderEssaySingleBody();
+      }
+    });
+
+    const markReview = document.getElementById("es-mark-review");
+    if (markReview) markReview.addEventListener("click", () => {
+      store.saveEssayProgress(item.id, { status: "review" });
+      showToast("Đã đánh dấu: Cần ôn lại.");
+      renderEssayView();
+    });
+    const markMastered = document.getElementById("es-mark-mastered");
+    if (markMastered) markMastered.addEventListener("click", () => {
+      store.saveEssayProgress(item.id, { status: "mastered" });
+      if (essayPractice.index < list.length - 1) essayPractice.index += 1;
+      showToast("Đã đánh dấu: Đã nắm.");
+      renderEssayView();
+    });
+  }
+
+  function startEssaySet() {
+    const cfg = store.getState().lastExamConfig;
+    const noRepeat = cfg.noRepeat !== false;
+    const set = exam.buildEssayOnlyExam({
+      essayStructure: essayPractice.setStructure,
+      durationMin: essayPractice.setDurationMin,
+      noRepeat
+    }, store.getState());
+    if (noRepeat) {
+      store.setSeenExamIds(null, set.nextSeenEssayIds);
+    }
+    essayPractice.currentSet = set;
+    essayPractice.setNotes = {};
+    essayPractice.setRubric = {};
+    essayPractice.setSubmitted = false;
+    essayPractice.setSavedId = null;
+    startEssayTimerIfNeeded();
+    renderEssaySetBody();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (noRepeat && set.poolReset && set.poolReset.essayPoints && set.poolReset.essayPoints.length) {
+      const lbl = set.poolReset.essayPoints.map((p) => `${String(p).replace(".", ",")}đ`).join(", ");
+      showToast(`Đã hết vòng tự luận ${lbl} — tự động mở vòng mới!`);
+    }
+  }
+
+  function submitEssaySet(autoByTimer) {
+    const set = essayPractice.currentSet;
+    if (!set || essayPractice.setSubmitted) return;
+    stopEssayTimer();
+    essayPractice.setSubmitted = true;
+    const eScore = exam.scoreEssays(set, essayPractice.setRubric);
+    essayPractice.setSavedId = set.id;
+    store.saveExamResult({
+      id: set.id,
+      createdAt: new Date().toISOString(),
+      essayOnly: true,
+      includeCalc: true,
+      essayStructure: set.essayStructure,
+      mcqScore: 0,
+      essayScore: eScore,
+      totalScore: eScore,
+      correctCount: 0,
+      totalMcq: 0,
+      durationUsedSec: essayPractice.setElapsedSec
+    });
+    renderEssaySetBody();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    showToast(autoByTimer ? "Hết giờ! Đã mở đáp án & rubric tự chấm." : "Đã mở đáp án & rubric — tự tick từng ý để tính điểm.");
+  }
+
+  function renderEssaySetBody() {
+    const body = document.getElementById("essay-body");
+    if (!body) return;
+    const set = essayPractice.currentSet;
+
+    if (!set) {
+      const cfg = store.getState().lastExamConfig;
+      const cycleStats = exam.getCycleStats({
+        includeCalc: true,
+        answerMix: cfg.answerMix,
+        essayStructure: essayPractice.setStructure
+      }, store.getState());
+      const poolLbl = essayPractice.setStructure === "2calc_21" ? "2đ / 1đ" : "1,5đ";
+
+      body.innerHTML = `
+        <div class="essay-set-setup">
+          <div class="essay-set-grid">
+            <div class="field-group">
+              <span class="field-label">Cấu trúc đề tự luận (3,0 điểm)</span>
+              <div class="choice-row">
+                <button type="button" class="choice-pill ${essayPractice.setStructure === "2calc_15" ? "is-active" : ""}" data-eset-struct="2calc_15">2 bài (1,5đ + 1,5đ)</button>
+                <button type="button" class="choice-pill ${essayPractice.setStructure === "2calc_21" ? "is-active" : ""}" data-eset-struct="2calc_21">2 bài (2đ + 1đ)</button>
+              </div>
+            </div>
+            <div class="field-group">
+              <span class="field-label">Đồng hồ bấm giờ</span>
+              <div class="choice-row">
+                <button type="button" class="choice-pill ${essayPractice.setDurationMin === 0 ? "is-active" : ""}" data-eset-time="0">Không giới hạn</button>
+                <button type="button" class="choice-pill ${essayPractice.setDurationMin === 20 ? "is-active" : ""}" data-eset-time="20">20 phút</button>
+                <button type="button" class="choice-pill ${essayPractice.setDurationMin === 30 ? "is-active" : ""}" data-eset-time="30">30 phút</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="action-bar" style="margin-top:16px;">
+            <div style="font-size:0.86rem; color:var(--text-secondary);">
+              Chưa ra vòng này: <strong class="mono" style="color:var(--text);">${cycleStats.essayRemaining}/${cycleStats.essayTotal}</strong> bài ${poolLbl}
+              ${cycleStats.seenEssayCount > 0 ? `<button type="button" class="btn-link-subtle" id="eset-reset-pool">Đặt lại vòng TL</button>` : ""}
+            </div>
+            <button type="button" class="btn btn-primary" id="eset-start">Bốc đề tự luận &amp; bắt đầu</button>
+          </div>
+        </div>
+      `;
+
+      body.querySelectorAll("[data-eset-struct]").forEach((b) => {
+        b.addEventListener("click", () => {
+          essayPractice.setStructure = b.dataset.esetStruct;
+          renderEssaySetBody();
+        });
+      });
+      body.querySelectorAll("[data-eset-time]").forEach((b) => {
+        b.addEventListener("click", () => {
+          essayPractice.setDurationMin = Number(b.dataset.esetTime);
+          renderEssaySetBody();
+        });
+      });
+      const resetPoolBtn = document.getElementById("eset-reset-pool");
+      if (resetPoolBtn) resetPoolBtn.addEventListener("click", () => {
+        store.setSeenExamIds(null, []);
+        renderEssaySetBody();
+        showToast("Đã đặt lại vòng đề tự luận.");
+      });
+      document.getElementById("eset-start").addEventListener("click", startEssaySet);
+      return;
+    }
+
+    const totalEarned = essayPractice.setSubmitted ? exam.scoreEssays(set, essayPractice.setRubric) : 0;
+    const timerDisplay = set.durationMin > 0
+      ? exam.formatTime(essayPractice.setRemainingSec)
+      : exam.formatTime(essayPractice.setElapsedSec);
+
+    const topBar = `
+      <div class="exam-topbar">
+        <div class="exam-meta">
+          <span class="timer-pill ${set.durationMin > 0 && essayPractice.setRemainingSec <= 180 ? "is-urgent" : ""}" id="essay-timer-pill">${timerDisplay}</span>
+          <span>Chỉ tự luận · ${escapeHtml(exam.structureLabel(set.essayStructure))}</span>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          ${essayPractice.setSubmitted
+            ? `<button type="button" class="btn btn-sm" id="eset-back">Cấu hình lại</button>
+               <button type="button" class="btn btn-primary btn-sm" id="eset-new">Bốc đề khác</button>`
+            : `<button type="button" class="btn btn-sm" id="eset-back">Quay lại</button>
+               <button type="button" class="btn btn-primary btn-sm" id="eset-submit">Nộp bài &amp; mở rubric</button>`}
+        </div>
+      </div>
+    `;
+
+    const banner = essayPractice.setSubmitted ? `
+      <div class="score-banner" role="region" aria-label="Điểm tự luận">
+        <div class="score-cell is-total">
+          <span class="score-label">Tổng điểm tự luận (tự tick theo rubric bên dưới)</span>
+          <span class="score-val" id="eset-score-live">${totalEarned.toFixed(2)} / ${set.essayMaxPts.toFixed(1)}</span>
+        </div>
+      </div>
+    ` : "";
+
+    const cardsHtml = set.essays.map((item, idx) => {
+      const note = essayPractice.setNotes[item.id] || "";
+      const checked = essayPractice.setRubric[item.id] || {};
+      const itemPts = getEssayItemScore(item, checked);
+      const rubricHtml = essayPractice.setSubmitted ? `
+        <div class="rubric-box">
+          <div class="essay-rubric-head">
+            <strong style="font-size:0.9rem;">Tự chấm theo rubric</strong>
+            <span class="mono" style="font-size:0.86rem; color:var(--mint-soft-text);" id="eset-item-pts-${item.id}">${itemPts.toFixed(2)} / ${item.points.toFixed(1)}đ</span>
+          </div>
+          ${item.rubric.map((r, ri) => `
+            <label class="rubric-item">
+              <input type="checkbox" data-eset-eid="${item.id}" data-eset-ridx="${ri}" ${checked[ri] ? "checked" : ""}>
+              <span>${escapeHtml(r.text)}</span>
+              <span class="rubric-pts">+${r.pts.toFixed(2)}đ</span>
+            </label>
+          `).join("")}
+          <div class="model-answer"><strong>Đáp án gợi ý:</strong>\n${escapeHtml(item.modelAnswer)}</div>
+          <div style="margin-top:8px; font-size:0.8rem; color:var(--text-muted);">Nguồn: ${escapeHtml(item.source)}</div>
+        </div>
+      ` : "";
+
+      return `
+        <article class="q-card">
+          <div class="q-head">
+            <span class="q-num">Tự luận ${idx + 1}</span>
+            <span class="tag tag-ch">${escapeHtml(chapterShort(item.chapter))}</span>
+            <span class="tag tag-pts mono">${item.points.toFixed(1)} điểm</span>
+            ${item.hasCalc ? `<span class="tag tag-calc">Tính toán</span>` : ""}
+          </div>
+          <p class="q-prompt">${escapeHtml(item.prompt)}</p>
+          <textarea class="essay-textarea" data-eset-note="${item.id}" placeholder="Trình bày nháp lời giải của bạn trước khi bấm nộp bài..." ${essayPractice.setSubmitted ? "readonly" : ""}>${escapeHtml(note)}</textarea>
+          ${rubricHtml}
+        </article>
+      `;
+    }).join("");
+
+    body.innerHTML = topBar + banner + cardsHtml + (!essayPractice.setSubmitted ? `
+      <div class="action-bar" style="margin-top:16px;">
+        <span style="font-size:0.88rem; color:var(--text-secondary);">Làm xong thì mở rubric để tự chấm từng ý chính.</span>
+        <button type="button" class="btn btn-primary" id="eset-submit-bottom">Nộp bài &amp; mở rubric</button>
+      </div>
+    ` : "");
+
+    body.querySelectorAll("[data-eset-note]").forEach((ta) => {
+      ta.addEventListener("input", () => {
+        essayPractice.setNotes[ta.dataset.esetNote] = ta.value;
+      });
+    });
+    body.querySelectorAll("[data-eset-ridx]").forEach((cb) => {
+      cb.addEventListener("change", () => {
+        const eid = cb.dataset.esetEid;
+        const ri = Number(cb.dataset.esetRidx);
+        if (!essayPractice.setRubric[eid]) essayPractice.setRubric[eid] = {};
+        essayPractice.setRubric[eid][ri] = cb.checked;
+        const item = set.essays.find((x) => x.id === eid);
+        const itemPts = getEssayItemScore(item, essayPractice.setRubric[eid]);
+        const itemEl = document.getElementById("eset-item-pts-" + eid);
+        if (itemEl) itemEl.textContent = `${itemPts.toFixed(2)} / ${item.points.toFixed(1)}đ`;
+        const eScore = exam.scoreEssays(set, essayPractice.setRubric);
+        const scoreEl = document.getElementById("eset-score-live");
+        if (scoreEl) scoreEl.textContent = `${eScore.toFixed(2)} / ${set.essayMaxPts.toFixed(1)}`;
+        if (essayPractice.setSavedId) {
+          store.updateExamScore(essayPractice.setSavedId, eScore, eScore);
+        }
+      });
+    });
+
+    const backBtn = document.getElementById("eset-back");
+    if (backBtn) backBtn.addEventListener("click", () => {
+      stopEssayTimer();
+      essayPractice.currentSet = null;
+      renderEssaySetBody();
+    });
+    const newBtn = document.getElementById("eset-new");
+    if (newBtn) newBtn.addEventListener("click", startEssaySet);
+    const submitBtn = document.getElementById("eset-submit");
+    if (submitBtn) submitBtn.addEventListener("click", () => submitEssaySet(false));
+    const submitBottom = document.getElementById("eset-submit-bottom");
+    if (submitBottom) submitBottom.addEventListener("click", () => submitEssaySet(false));
   }
 
   // ===================== VIEW 2: QUICK REVIEW =====================
@@ -1390,11 +1992,11 @@
               ${st.examHistory.map((h) => `
                 <tr>
                   <td class="mono">${escapeHtml(new Date(h.createdAt).toLocaleString("vi-VN"))}</td>
-                  <td>${h.includeCalc ? "Có tính toán" : "Không tính toán"}</td>
+                  <td>${h.essayOnly ? "Chỉ tự luận" : (h.includeCalc ? "Có tính toán" : "Không tính toán")}</td>
                   <td>${escapeHtml(exam.structureLabel(h.essayStructure))}</td>
-                  <td class="mono">${Number(h.mcqScore).toFixed(1)}/7.0 (${h.correctCount}/${h.totalMcq})</td>
+                  <td class="mono">${h.essayOnly ? "—" : `${Number(h.mcqScore).toFixed(1)}/7.0 (${h.correctCount}/${h.totalMcq})`}</td>
                   <td class="mono">${Number(h.essayScore).toFixed(2)}/3.0</td>
-                  <td class="mono"><strong>${Number(h.totalScore).toFixed(2)}/10</strong></td>
+                  <td class="mono"><strong>${h.essayOnly ? `${Number(h.essayScore).toFixed(2)}/3.0` : `${Number(h.totalScore).toFixed(2)}/10`}</strong></td>
                 </tr>
               `).join("")}
             </tbody>
@@ -1551,8 +2153,22 @@
   });
 
   document.addEventListener("keydown", (e) => {
-    if (activeView !== "review") return;
     if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+
+    if (activeView === "essay" && essayPractice.mode === "single") {
+      const list = getFilteredEssayList();
+      if (!list.length) return;
+      if (e.key === "ArrowRight" && essayPractice.index < list.length - 1) {
+        essayPractice.index += 1;
+        renderEssaySingleBody();
+      } else if (e.key === "ArrowLeft" && essayPractice.index > 0) {
+        essayPractice.index -= 1;
+        renderEssaySingleBody();
+      }
+      return;
+    }
+
+    if (activeView !== "review") return;
 
     const list = getFilteredReviewList();
     if (!list.length) return;

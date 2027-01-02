@@ -1318,6 +1318,10 @@ table.cmp-table {
     justify-content: center;
   }
 
+  .nav-btn:nth-child(5) {
+    grid-column: 1 / -1;
+  }
+
   .main-area {
     padding: 16px 14px 44px;
     width: 100%;
@@ -1514,6 +1518,113 @@ table.cmp-table {
   margin-top: 18px;
   padding-top: 14px;
   border-top: 1px solid var(--border);
+}
+
+/* Essay-only practice mode */
+.essay-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.essay-stats-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.86rem;
+  color: var(--text-secondary);
+}
+
+.essay-stats-inline strong {
+  color: var(--text);
+}
+
+.essay-jump-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.essay-jump-btn {
+  min-width: 34px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: border-color 140ms var(--ease), background-color 140ms var(--ease), color 140ms var(--ease);
+}
+
+.essay-jump-btn:hover {
+  border-color: var(--mint);
+  color: var(--text);
+}
+
+.essay-jump-btn.is-mastered {
+  background: var(--mint-soft);
+  border-color: var(--border-strong);
+  color: var(--mint-soft-text);
+}
+
+.essay-jump-btn.is-review {
+  background: var(--warn-soft);
+  border-color: transparent;
+  color: var(--warn);
+}
+
+.essay-jump-btn.is-current {
+  background: var(--mint);
+  border-color: var(--mint);
+  color: #ffffff;
+}
+
+[data-theme="dark"] .essay-jump-btn.is-current {
+  color: #062015;
+}
+
+.essay-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.essay-rubric-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.essay-set-setup {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 18px 20px;
+  margin-bottom: 16px;
+}
+
+.essay-set-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -505,6 +505,39 @@
     };
   }
 
+  function buildEssayOnlyExam(options, state) {
+    const opts = Object.assign({
+      essayStructure: "2calc_15",
+      durationMin: 0,
+      noRepeat: true,
+      chapters: null,
+      selectedEssayIds: []
+    }, options || {});
+    const allEssay = CBApp.essayQuestions || [];
+    const noRepeat = opts.noRepeat !== false;
+    const essay = pickEssayItems(
+      allEssay,
+      opts.essayStructure,
+      opts.chapters,
+      opts.selectedEssayIds,
+      state,
+      noRepeat
+    );
+    const essayMaxPts = Number(essay.items.reduce((s, e) => s + e.points, 0).toFixed(2)) || 3;
+    return {
+      id: "es_" + Date.now(),
+      createdAt: new Date().toISOString(),
+      essayOnly: true,
+      noRepeat,
+      essayStructure: essay.structure,
+      durationMin: Number(opts.durationMin) || 0,
+      essayMaxPts,
+      essays: essay.items,
+      nextSeenEssayIds: essay.nextSeenEssayIds,
+      poolReset: { essayPoints: essay.resetPoints }
+    };
+  }
+
   function gradeMcqs(exam, mcqAnswers) {
     const maxPts = exam.mcqMaxPts || 7;
     const total = exam.mcqs.length;
@@ -596,6 +629,7 @@
     scoreQuestionFraction,
     getCycleStats,
     buildExam,
+    buildEssayOnlyExam,
     gradeMcqs,
     scoreEssays,
     structureLabel,
